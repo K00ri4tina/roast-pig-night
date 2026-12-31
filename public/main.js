@@ -206,6 +206,21 @@ function makeOilTexture() {
     breadMeshes[i] = g;
   });
 }
+const JOB_ICONS = { baker: '🥖', rider: '🛵', manager: '📢', cashier: '🍪', firefighter: '🧯' };
+const JOB_MAX_CD = { dive: C.CD.dive, fart: C.CD.fart, stampede: C.CD.stampede };
+// 大厅预览小猪（让大厅左侧的 3D 烘焙店活起来！）
+const previewPigs = [];
+function initPreviewPigs() {
+  for (let i = 0; i < 6; i++) {
+    const p = makePig();
+    const ang = (i / 6) * Math.PI * 2;
+    p.homeX = Math.cos(ang) * 5.2 - 3; p.homeZ = Math.sin(ang) * 4.2 + 1;
+    p.phase = i * 1.3; p.group.position.set(p.homeX, 0, p.homeZ);
+    scene.add(p.group);
+    previewPigs.push(p);
+  }
+}
+initPreviewPigs();
 let ovenWindowMat = null, ovenWindow = null, ovenRing = null, oilTex = null;
 const breadMeshes = [];
 const roombaMeshes = [];
@@ -488,6 +503,7 @@ function handle(m) {
 
 function onPhase(p) {
   phase = p;
+  for (const pp of previewPigs) pp.group.visible = (p === 'lobby');
   if (p === 'lobby') {
     clearEnts(); myRole = null; myEntityId = null;
     showOnly('room'); renderRoster();
@@ -574,7 +590,7 @@ function onSnapshot(s) {
   for (const [id, e] of ents) if (!seen.has(id)) { scene.remove(e.group); ents.delete(id); }
 
   const tl = Math.max(0, s.tl);
-  $('timer').textContent = s.ph === 'hide' ? `⏳ ${s.ht}` : `${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`;
+  $('timer').textContent = s.ph === 'hide' ? `${s.ht}s` : `${String(Math.floor(tl / 60)).padStart(2, '0')}:${String(tl % 60).padStart(2, '0')}`;
   $('curtainCount').textContent = s.ht;
 
   if (s.sg >= 0) { $('struggleWrap').classList.remove('hidden'); $('struggleBar').style.width = (s.sg * 100) + '%'; }
@@ -589,33 +605,43 @@ function onSnapshot(s) {
 
 function updateBread() {
   breadMeshes.forEach((m, i) => { m.visible = breadList.includes(i); });
-  $('breadCount').textContent = `🍞 ${breadEaten}/${breadGoal}`;
+  $('breadCount').textContent = `${breadEaten}/${breadGoal}`;
 }
 
 function updateCds(cd) {
-  const set = (id, v) => {
+  const r = roster.find((p) => p.id === myId);
+  const jobCd = (C.JOBS[r?.job] || C.JOBS.baker).cd;
+  const set = (id, v, maxCd) => {
     const el = $(id); if (!el || v == null) return;
-    el.classList.toggle('cooling', v > 0);
-    el.querySelector('span').textContent = v > 0 ? v.toFixed(1) + 's' : '就绪';
+    const cooling = v > 0;
+    el.classList.toggle('cooling', cooling);
+    const num = el.querySelector('.med-cd-num');
+    if (num) num.textContent = cooling ? Math.ceil(v) : '';
+    const sw = el.querySelector('.med-sweep');
+    if (sw) sw.style.setProperty('--p', cooling ? `${Math.min(100, (v / maxCd) * 100)}%` : '0%');
   };
-  if (myRole === 'pig') { set('cdFart', cd.fart); set('cdStampede', cd.stampede); }
-  else { set('cdDive', cd.dive); set('cdSkill', cd.skill); }
+  if (myRole === 'pig') { set('cdFart', cd.fart, C.CD.fart); set('cdStampede', cd.stampede, C.CD.stampede); }
+  else { set('cdDive', cd.dive, C.CD.dive); set('cdSkill', cd.skill, jobCd); }
 }
 
 function setupHud() {
   if (myRole === 'pig') {
-    $('roleTag').textContent = '🐷 真猪猪';
+    $('portraitIcon').textContent = '🐷';
+    $('roleTag').textContent = '真猪猪';
     $('cds').classList.remove('hidden');
     $('chefCds').classList.add('hidden');
-    $('help').innerHTML = '<kbd>WASD</kbd> 移动 · <kbd>空格</kbd> 跳/狂按挣扎 · <kbd>Shift</kbd> 火屁冲撞(可点油) · <kbd>Q</kbd> 猪群救场 · <kbd>E</kbd> 吃面包 · <kbd>1</kbd>吃 <kbd>2</kbd>睡 <kbd>3</kbd>滚 <kbd>4</kbd>立正 · <kbd>C</kbd> 镜头';
+    $('help').innerHTML = '<kbd>WASD</kbd> 移动 · <kbd>空格</kbd> 跳/挣扎 · <kbd>E</kbd> 吃面包 · <kbd>1</kbd>吃 <kbd>2</kbd>睡 <kbd>3</kbd>滚 <kbd>4</kbd>立正 · <kbd>C</kbd> 镜头';
   } else {
     const r = roster.find((p) => p.id === myId);
-    const job = C.JOBS[r?.job] || C.JOBS.baker;
-    $('roleTag').textContent = '👨‍🍳 ' + job.name;
+    const jk = r?.job || 'baker';
+    const job = C.JOBS[jk] || C.JOBS.baker;
+    $('portraitIcon').textContent = JOB_ICONS[jk] || '👨‍🍳';
+    $('roleTag').textContent = job.name;
+    $('skillIcon').textContent = JOB_ICONS[jk] || '🥖';
     $('skillName').textContent = job.skill;
     $('cds').classList.add('hidden');
     $('chefCds').classList.remove('hidden');
-    $('help').innerHTML = `<kbd>WASD</kbd> 移动 · <kbd>E</kbd> 抓/扔/进烤箱 · <kbd>Shift</kbd> 飞扑 · <kbd>R</kbd> ${job.skill} · <kbd>F</kbd> 标记 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 表情 · <kbd>C</kbd> 镜头`;
+    $('help').innerHTML = `<kbd>WASD</kbd> 移动 · <kbd>E</kbd> 抓/扔/进烤箱 · <kbd>F</kbd> 标记 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 表情 · <kbd>C</kbd> 镜头`;
   }
 }
 
@@ -685,8 +711,8 @@ $('btnMute').textContent = SFX.isMuted() ? '🔇' : '🔊';
 $('btnMute').onclick = () => { $('btnMute').textContent = SFX.toggleMute() ? '🔇' : '🔊'; };
 $('btnCopy').onclick = () => {
   navigator.clipboard?.writeText($('inviteLink').textContent);
-  $('btnCopy').textContent = '已复制';
-  setTimeout(() => { $('btnCopy').textContent = '复制'; }, 1500);
+  $('btnCopy').innerHTML = '✅<small>已复制</small>';
+  setTimeout(() => { $('btnCopy').innerHTML = '📋<small>复制</small>'; }, 1500);
 };
 
 function renderRoster() {
@@ -695,9 +721,13 @@ function renderRoster() {
   const amChef = me ? me.role === 'chef' : !isHost;
   $('roomCode').textContent = roomCode;
   $('inviteLink').textContent = `${location.origin}/?room=${roomCode}`;
-  const listHtml = roster.map((p) =>
-    `<li><span>${p.role === 'pig' ? '🐷' : '👨‍🍳'} ${esc(p.name)}${p.id === myId ? '（你）' : ''}</span><span class="tag">${p.role === 'pig' ? '主播猪猪' : (C.JOBS[p.job]?.name || '')}</span></li>`).join('');
-  const botHint = aiChefs > 0 ? `<li><span>🤖 AI 观众 × ${aiChefs}</span><span class="tag">机器人陪玩</span></li>` : '';
+  const listHtml = roster.map((p) => {
+    const ico = p.role === 'pig' ? '🐷' : (JOB_ICONS[p.job] || '👨‍🍳');
+    const tagCls = p.role === 'pig' ? 'tag pig' : 'tag';
+    const tagTxt = p.role === 'pig' ? '主播猪猪' : `✓ ${C.JOBS[p.job]?.name || '准备就绪'}`;
+    return `<li><span class="p-left"><span class="p-ava">${ico}</span>${esc(p.name)}${p.id === myId ? '（你）' : ''}</span><span class="${tagCls}">${tagTxt}</span></li>`;
+  }).join('');
+  const botHint = aiChefs > 0 ? `<li><span class="p-left"><span class="p-ava">🤖</span>AI 观众 × ${aiChefs}</span><span class="tag">✓ 陪玩就绪</span></li>` : '';
   $('playerList').innerHTML = listHtml + botHint;
   $('hostOpts').classList.toggle('hidden', !isHost);
   if (isHost) {
@@ -706,17 +736,15 @@ function renderRoster() {
     $('botCount').textContent = aiChefs;
   }
   $('btnStart').classList.toggle('hidden', !isHost);
-  $('waitHint').textContent = isHost ? '可以切身份或加 AI 观众单人试玩，也可以把邀请链接发给朋友。' : '等待主播开始游戏…';
+  $('waitHint').textContent = isHost ? '可以切身份或加 AI 观众单人试玩，也可以把小票房间码发给朋友' : '等待房主点击开始游戏…';
   $('jobBox').classList.toggle('hidden', !amChef);
   if (amChef) {
     const curJob = me?.job || 'baker';
-    $('jobs').innerHTML = Object.entries(C.JOBS).map(([k, j]) => {
-      const hex = '#' + j.color.toString(16).padStart(6, '0');
-      return `<button data-job="${k}" class="${curJob === k ? 'sel' : ''}"><div class="job-head"><span><i class="job-dot" style="background:${hex};color:${hex}"></i>${j.name} · ${j.skill}</span><span class="job-cd">${j.cd}s</span></div><small>${j.desc}</small></button>`;
-    }).join('');
+    $('jobs').innerHTML = Object.entries(C.JOBS).map(([k, j]) =>
+      `<button data-job="${k}" class="${curJob === k ? 'sel' : ''}"><span class="job-ico">${JOB_ICONS[k] || '👨‍🍳'}</span><span class="job-name">${j.name}</span><span class="job-skill">${j.skill} · ${j.cd}s</span></button>`).join('');
     $('jobs').querySelectorAll('button').forEach((b) => { b.onclick = () => send({ t: 'job', job: b.dataset.job }); });
     const cj = C.JOBS[curJob] || C.JOBS.baker;
-    $('jobDesc').textContent = `当前职业【${cj.name}】按 R 释放「${cj.skill}」（冷却 ${cj.cd} 秒）：${cj.desc}`;
+    $('jobDesc').textContent = `【${cj.name} · ${cj.skill}】${cj.desc}`;
   }
 }
 
@@ -937,9 +965,28 @@ function frame() {
   if (roasting && Math.random() < 0.3) spawnPuff(C.MAP.oven.x + 1, C.MAP.oven.h + 1.8, C.MAP.oven.z - 0.5, { color: 0x555555, size: 1.2, vy: 1.5, life: 2 });
   if (roastFocus && Math.random() < 0.2) spawnPuff(roastFocus.pos.x, 2.4, roastFocus.pos.z + 0.4, { color: 0xaaaaaa, size: 0.6, vy: 1, life: 1.5, opacity: 0.5 });
 
+  // 大厅预览小猪悠闲转圈
+  if (phase === 'lobby') {
+    for (const p of previewPigs) {
+      const a = time * 0.55 + p.phase;
+      const nx = p.homeX + Math.cos(a) * 1.6, nz = p.homeZ + Math.sin(a) * 1.2;
+      p.group.rotation.y = Math.atan2(nx - p.group.position.x, nz - p.group.position.z);
+      p.group.position.set(nx, Math.abs(Math.sin(time * 9 + p.phase)) * 0.08, nz);
+      const sw = Math.sin(time * 12 + p.phase) * 0.5;
+      p.legs[0].rotation.x = p.legs[3].rotation.x = sw;
+      p.legs[1].rotation.x = p.legs[2].rotation.x = -sw;
+      p.flame.scale.set(1, 1 + Math.sin(time * 20 + p.phase) * 0.25, 1);
+    }
+  }
+
   // 镜头
   let offset;
   if (roastFocus) { camTarget.lerp(roastFocus.pos, 1 - Math.exp(-dt * 3)); offset = tmp.set(0, 4.5, 6.5); }
+  else if (phase === 'lobby') {
+    // 大厅把烘焙店和烤箱偏左展示，给右侧排班板留出舒适空间
+    camTarget.lerp(tmp.set(3.5, 0.5, 0.5), 1 - Math.exp(-dt * 3));
+    offset = new THREE.Vector3(Math.sin(time * 0.15) * 2.5 - 2, 13.5, 15.5);
+  }
   else if (camMode === 'overview' || !me) { camTarget.lerp(tmp.set(0, 0, 0), 1 - Math.exp(-dt * 3)); offset = new THREE.Vector3(0, 30, 24); }
   else { camTarget.lerp(me.group.position, 1 - Math.exp(-dt * 6)); offset = tmp.set(0, 14, 11.5); }
   const desired = new THREE.Vector3().copy(camTarget).add(offset);
