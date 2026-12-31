@@ -225,18 +225,26 @@ export function buildBakeryScene(scene) {
       continue;
     }
 
-    // 柜台 & 烘焙工作台（带橱柜门板、拉手、烤盘、擀面杖和金黄面包）
+    // 柜台 & 烘焙工作台（crawlUnder 的柜台做成镂空高腿架，小猪可以从底下钻过！）
     const g = new THREE.Group(); g.position.set(b.x, 0, b.z);
-    g.add(mesh(new THREE.BoxGeometry(b.hx * 2, b.h - 0.14, b.hz * 2), woodMat, 0, (b.h - 0.14) / 2, 0));
-    g.add(mesh(new THREE.BoxGeometry(b.hx * 2 + 0.18, 0.16, b.hz * 2 + 0.18), counterTopMat, 0, b.h - 0.07, 0));
-    // 橱柜门板装饰
-    const doors = Math.max(2, Math.round(b.hx));
-    const dw = (b.hx * 2 - 0.4) / doors;
-    for (let i = 0; i < doors; i++) {
-      const dx = -b.hx + 0.2 + dw * (i + 0.5);
-      for (const side of [-1, 1]) {
-        g.add(mesh(new THREE.BoxGeometry(dw - 0.14, b.h - 0.34, 0.05), darkWoodMat, dx, (b.h - 0.14) / 2, side * (b.hz + 0.01), false));
-        g.add(mesh(new THREE.SphereGeometry(0.045, 8, 8), mat(0xffd25a, { metalness: 0.5 }), dx + dw * 0.26, (b.h - 0.14) / 2, side * (b.hz + 0.06), false));
+    if (b.crawlUnder) {
+      // 四角粗木腿 + 顶部厚台面，底部完全镂空给小猪钻！
+      for (const lx of [-b.hx + 0.16, b.hx - 0.16]) for (const lz of [-b.hz + 0.14, b.hz - 0.14]) {
+        g.add(mesh(new THREE.BoxGeometry(0.24, b.h - 0.14, 0.24), darkWoodMat, lx, (b.h - 0.14) / 2, lz));
+      }
+      g.add(mesh(new THREE.BoxGeometry(b.hx * 2, 0.2, b.hz * 2), woodMat, 0, b.h - 0.22, 0));
+      g.add(mesh(new THREE.BoxGeometry(b.hx * 2 + 0.18, 0.16, b.hz * 2 + 0.18), counterTopMat, 0, b.h - 0.07, 0));
+    } else {
+      g.add(mesh(new THREE.BoxGeometry(b.hx * 2, b.h - 0.14, b.hz * 2), woodMat, 0, (b.h - 0.14) / 2, 0));
+      g.add(mesh(new THREE.BoxGeometry(b.hx * 2 + 0.18, 0.16, b.hz * 2 + 0.18), counterTopMat, 0, b.h - 0.07, 0));
+      const doors = Math.max(2, Math.round(b.hx));
+      const dw = (b.hx * 2 - 0.4) / doors;
+      for (let i = 0; i < doors; i++) {
+        const dx = -b.hx + 0.2 + dw * (i + 0.5);
+        for (const side of [-1, 1]) {
+          g.add(mesh(new THREE.BoxGeometry(dw - 0.14, b.h - 0.34, 0.05), darkWoodMat, dx, (b.h - 0.14) / 2, side * (b.hz + 0.01), false));
+          g.add(mesh(new THREE.SphereGeometry(0.045, 8, 8), mat(0xffd25a, { metalness: 0.5 }), dx + dw * 0.26, (b.h - 0.14) / 2, side * (b.hz + 0.06), false));
+        }
       }
     }
     // 台面烤盘、牛角包/小圆面包、擀面杖

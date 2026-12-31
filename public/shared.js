@@ -9,7 +9,10 @@ export const MAX_PLAYERS = 13;       // 1 名主播 + 12 名观众
 export const CHEF_SPEED = 5.2;
 export const CARRY_SPEED = 4.2;
 export const PIG_SPEED = 4.6;
+export const PIG_WALK_SPEED = 2.5;   // 真猪按住 Ctrl 慢走模拟 AI 步速
 export const STAMPEDE_SPEED = 6.5;
+export const WRONG_TIME_PENALTY = 10; // 抓错假猪扣除剩余时间（秒）
+export const MAX_AI_PIGS = 34;
 export const ACCEL = 10;
 export const GRAVITY = 22;
 export const JUMP = 7;
@@ -50,10 +53,10 @@ export const MAP = {
     { x: 20.5, z: 0, hx: 0.5, hz: 15, h: 3.2, type: 'wall' },
   ],
   boxes: [
-    { x: -9, z: 7, hx: 4, hz: 0.6, h: 1.1, type: 'counter' },
-    { x: 9, z: 7, hx: 4, hz: 0.6, h: 1.1, type: 'counter' },
-    { x: -14, z: -6, hx: 0.6, hz: 4, h: 2.4, type: 'shelf' },
-    { x: 14, z: -6, hx: 0.6, hz: 4, h: 2.4, type: 'shelf' },
+    { x: -9, z: 7, hx: 4, hz: 0.6, h: 1.1, type: 'counter', crawlUnder: true },
+    { x: 9, z: 7, hx: 4, hz: 0.6, h: 1.1, type: 'counter', crawlUnder: true },
+    { x: -14, z: -6, hx: 0.6, hz: 4, h: 2.6, type: 'shelf' },
+    { x: 14, z: -6, hx: 0.6, hz: 4, h: 2.6, type: 'shelf' },
     { x: -6, z: -9, hx: 2.5, hz: 0.6, h: 0.9, type: 'table' },
     { x: 6, z: -9, hx: 2.5, hz: 0.6, h: 0.9, type: 'table' },
     { x: -8, z: 0, hx: 1.2, hz: 1.2, h: 1.3, type: 'sacks' },

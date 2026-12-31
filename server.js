@@ -61,11 +61,14 @@ class Room {
     this.pigs = new Map();
     this.breadRespawn = [];
     this.breadEaten = 0;
+    this.breadGoal = C.BREAD_GOAL;
     this.baits = [];
     this.roombas = [];
     this.oils = [];
     this.barrels = [];
     this.barrelRespawnAt = [];
+    this.blackoutUntil = 0;
+    this.nextEventAt = 0;
     this.oven = null;
     this.timeLeft = 0;
     this.phaseT = 0;
@@ -97,7 +100,7 @@ class Room {
     if (!isHost && (this.phase === 'hide' || this.phase === 'play')) {
       this.spawnChef(p, this.chefs.size);
       this.send(p, { t: 'role', role: 'chef', entityId: p.id });
-      this.send(p, { t: 'bread', list: this.activeBread(), eaten: this.breadEaten, goal: C.BREAD_GOAL });
+      this.send(p, { t: 'bread', list: this.activeBread(), eaten: this.breadEaten, goal: this.breadGoal });
       this.send(p, { t: 'phase', phase: this.phase });
     }
     this.broadcastRoster();
@@ -141,7 +144,7 @@ class Room {
   }
 
   broadcastBread() {
-    this.broadcast({ t: 'bread', list: this.activeBread(), eaten: this.breadEaten, goal: C.BREAD_GOAL });
+    this.broadcast({ t: 'bread', list: this.activeBread(), eaten: this.breadEaten, goal: this.breadGoal });
   }
 
   eatBreadAt(e, id, isReal) {
@@ -155,7 +158,7 @@ class Room {
     }
     this.broadcastBread();
     this.broadcast({ t: 'fx', k: 'eat', x: e.x, z: e.z });
-    if (isReal && this.breadEaten >= C.BREAD_GOAL) this.endRound('pig', `猪猪偷吃满 ${C.BREAD_GOAL} 个面包，吃饱跑路啦！`);
+    if (isReal && this.breadEaten >= this.breadGoal) this.endRound('pig', `猪猪偷吃满 ${this.breadGoal} 个面包，吃饱跑路啦！`);
     return true;
   }
 
@@ -202,9 +205,11 @@ class Room {
     this.realBotStats = newStats();
     this.breadRespawn = new Array(C.MAP.bread.length).fill(0);
     this.breadEaten = 0;
+    this.blackoutUntil = 0;
+    this.nextEventAt = this.time + rand(42, 58);
     let i = 0;
     for (const p of this.players.values()) {
-      p.stats = newStats(); p.input = { mx: 0, mz: 0 }; p.mash = [];
+      p.stats = newStats(); p.input = { mx: 0, mz: 0, walk: 0 }; p.mash = [];
       if (p.role === 'chef') this.spawnChef(p, i++);
     }
     const jobKeys = Object.keys(C.JOBS);
@@ -217,6 +222,8 @@ class Room {
       e.ai = { targetId: null, t: 0, lx: e.x, lz: e.z, stuckT: 0, wx: 0, wz: 0 };
       this.chefs.set(e.id, e);
     }
+    // 按观众人数动态缩放面包胜利目标（1-2人=8个，4人=10个，8人+=13个）
+    this.breadGoal = clamp(7 + Math.floor(Math.max(1, this.chefs.size) * 0.8), 8, 14);
     const list = [];
     const n = C.aiPigCount(this.chefs.size);
     for (let k = 0; k < n; k++) list.push(this.newAIPig());
@@ -266,7 +273,7 @@ class Room {
       case 'in': {
         let mx = clamp(Number(m.mx) || 0, -1, 1), mz = clamp(Number(m.mz) || 0, -1, 1);
         const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
-        p.input.mx = mx; p.input.mz = mz;
+        p.input.mx = mx; p.input.mz = mz; p.input.walk = m.walk ? 1 : 0;
         break;
       }
       case 'act': this.onAction(p, String(m.a), m.n); break;
@@ -469,12 +476,16 @@ class Room {
     if (pig.carriedBy || pig.inOven || pig.grabImmune > now || chef.carrying) return;
     if (Math.abs(pig.y - chef.y) > 2.5) return;
     if (pig.id !== this.realPigId) {
-      this.broadcast({ t: 'fx', k: 'poof', x: pig.x, z: pig.z });
+      // 抓错假猪：全局扣时间 + 额外多刷 1 只假猪（防人多无脑乱抓）
+      this.timeLeft = Math.max(0, this.timeLeft - C.WRONG_TIME_PENALTY);
+      this.broadcast({ t: 'fx', k: 'poof', x: pig.x, z: pig.z, pen: C.WRONG_TIME_PENALTY });
       this.pigs.delete(pig.id);
       const np = this.newAIPig(6); this.pigs.set(np.id, np);
+      if (this.pigs.size < C.MAX_AI_PIGS) { const extra = this.newAIPig(6); this.pigs.set(extra.id, extra); }
       chef.stun = C.WRONG_STUN; chef.dash = null; chef.vx = chef.vz = 0;
       if (stats) stats.wrong++;
       if (p) this.send(p, { t: 'blind', d: C.WRONG_STUN });
+      if (this.timeLeft <= 0) this.endRound('pig', '观众抓错太多假猪，天亮打烊啦！');
       return;
     }
     pig.carriedBy = chef.id; chef.carrying = pig.id;
@@ -503,7 +514,9 @@ class Room {
     p.mash = p.mash.filter((t) => now - t < 1);
     if (p.mash.length >= C.MASH_MAX_PER_SEC) return;
     p.mash.push(now);
-    if (e.carriedBy) { e.struggle += C.STRUGGLE_PER_MASH; if (e.struggle >= 100) this.escape(e); }
+    const nChefs = Math.max(1, this.chefs.size);
+    const strPerMash = nChefs <= 2 ? 2.8 : (nChefs >= 6 ? 4.4 : C.STRUGGLE_PER_MASH);
+    if (e.carriedBy) { e.struggle += strPerMash; if (e.struggle >= 100) this.escape(e); }
     else if (e.inOven && this.oven) this.oven.mash++;
   }
 
@@ -583,7 +596,7 @@ class Room {
     let mx = p ? p.input.mx : 0, mz = p ? p.input.mz : 0;
     if (e.stun > 0 || e.animLock > now || e.trapped > now) { mx = 0; mz = 0; }
     if ((mx || mz) && e.anim) e.anim = 0;
-    let speed = now < this.stampedeUntil ? C.STAMPEDE_SPEED : C.PIG_SPEED;
+    let speed = now < this.stampedeUntil ? C.STAMPEDE_SPEED : (p && p.input.walk ? C.PIG_WALK_SPEED : C.PIG_SPEED);
     if (e.onFire > now) speed *= 1.45;
     if (e.slow > now) speed *= 0.5;
     this.accel(e, mx * speed, mz * speed, dt);
@@ -723,6 +736,8 @@ class Room {
   collide(e) {
     const r = e.kind === 'pig' ? C.PIG_R : C.CHEF_R;
     for (const b of C.SOLIDS) {
+      // 小猪可以直接钻过前排镂空柜台底，观众必须绕路！
+      if (b.crawlUnder && e.kind === 'pig' && !e.carriedBy) continue;
       const cx = clamp(e.x, b.x - b.hx, b.x + b.hx), cz = clamp(e.z, b.z - b.hz, b.z + b.hz);
       const dx = e.x - cx, dz = e.z - cz, d2 = dx * dx + dz * dz;
       if (d2 >= r * r) continue;
@@ -869,18 +884,35 @@ class Room {
       pg.struggle = Math.max(0, pg.struggle - C.STRUGGLE_DECAY * dt);
     }
 
-    // 飞扑 / 外卖箱冲刺命中
+    // 飞扑 / 外卖箱冲刺命中（不仅抓猪，还会把挡路的队友铲翻！）
     for (const e of this.chefs.values()) {
       if (!e.dash || (e.dash.type !== 'dive' && e.dash.type !== 'rider') || e.dash.hit) continue;
+      let hit = false;
       for (const pg of this.pigs.values()) {
         if (pg.carriedBy || pg.inOven) continue;
         if (Math.hypot(pg.x - e.x, pg.z - e.z) < 1.15 && Math.abs(pg.y - e.y) < 1.5) {
           const dtype = e.dash.type;
-          e.dash.hit = true; e.dash = null;
+          e.dash.hit = true; e.dash = null; hit = true;
           if (dtype === 'rider') {
             pg.trapped = now + 3; pg.vx = pg.vz = 0; pg.dash = null;
             this.broadcast({ t: 'fx', k: 'box', x: pg.x, z: pg.z });
           } else this.attemptGrab(e, pg);
+          break;
+        }
+      }
+      if (hit) continue;
+      // 误伤队友：把队友铲飞，如果队友扛着猪还会把猪撞掉！
+      for (const c of this.chefs.values()) {
+        if (c.id === e.id || c.bonkCd > now) continue;
+        const dx = c.x - e.x, dz = c.z - e.z, d = Math.hypot(dx, dz);
+        if (d < 0.98 && Math.abs(c.y - e.y) < 1.2) {
+          const nx = d > 0.01 ? dx / d : Math.sin(e.ry), nz = d > 0.01 ? dz / d : Math.cos(e.ry);
+          c.vx = nx * 9; c.vz = nz * 9; c.vy = 4.2; c.stun = 1.0; c.bonkCd = now + 1.6; c.dash = null;
+          e.dash.hit = true; e.dash = null;
+          if (c.carrying) { const pg = this.pigs.get(c.carrying); if (pg) this.escape(pg); }
+          const cp = this.players.get(c.pid);
+          if (cp) cp.stats.bonked++; else if (c.bot) c.bot.stats.bonked++;
+          this.broadcast({ t: 'fx', k: 'teambonk', x: c.x, z: c.z });
           break;
         }
       }
@@ -941,9 +973,36 @@ class Room {
     if (this.phase === 'play') {
       this.stepRoombas(dt);
       this.stepOils();
+      if (now >= this.nextEventAt) this.triggerRandomEvent();
     }
 
     if (this.oven) this.updateOven(dt);
+  }
+
+  triggerRandomEvent() {
+    const now = this.time;
+    this.nextEventAt = now + rand(48, 65);
+    const r = Math.random();
+    if (r < 0.48) {
+      // 突发事件1：烘焙店停电 15 秒！
+      this.blackoutUntil = now + 15;
+      this.broadcast({ t: 'fx', k: 'blackout' });
+    } else if (r < 0.78) {
+      // 突发事件2：油桶大促销！瞬间多刷 4 个油桶
+      const spots = [...C.MAP.oilSpots].sort(() => Math.random() - 0.5);
+      let added = 0;
+      for (const [x, z] of spots) {
+        if (added >= 4) break;
+        if (this.barrels.some((b) => Math.hypot(b.x - x, b.z - z) < 2)) continue;
+        this.barrels.push({ id: rid(), x, z }); added++;
+      }
+      this.broadcast({ t: 'fx', k: 'oilrush' });
+    } else {
+      // 突发事件3：新鲜面包出炉！补满全场面包
+      this.breadRespawn.fill(0);
+      this.broadcastBread();
+      this.broadcast({ t: 'fx', k: 'breadrush' });
+    }
   }
 
   stepRoombas(dt) {
@@ -1077,8 +1136,12 @@ class Room {
     let h = 0;
     for (const c of this.chefs.values()) if (!(c.stun > 0) && !c.carrying && Math.hypot(c.x - z.x, c.z - z.z) < z.r) h++;
     o.holders = h;
+    // 按观众人数动态缩放顶门压力（1-2人能顶住，6+人时猪群救场也能撞开）
+    const nChefs = Math.max(1, this.chefs.size);
+    const holdPerChef = nChefs <= 2 ? 15 : C.DOOR_HOLD_RATE;
+    const effHolders = Math.min(h, 3);
     o.door += o.mash * C.DOOR_PER_MASH; o.mash = 0;
-    o.door += (h === 0 ? C.DOOR_FREE_RATE : -C.DOOR_HOLD_RATE * h) * dt;
+    o.door += (effHolders === 0 ? C.DOOR_FREE_RATE : -holdPerChef * effHolders) * dt;
     o.door = clamp(o.door, 0, 100);
     o.progress += dt;
     if (o.door >= 100) this.burstOven();
@@ -1107,6 +1170,7 @@ class Room {
       rm: this.roombas.map((r) => [r2(r.x), r2(r.z), r2(r.ry)]),
       oils: this.oils.map((o) => [o.id, r2(o.x), r2(o.z), r2(o.r), o.fireUntil > now ? 1 : 0]),
       brl: this.barrels.map((b) => [b.id, r2(b.x), r2(b.z)]),
+      bo: now < this.blackoutUntil ? 1 : 0,
     });
     const pp = this.pigPlayer;
     if (pp && real) {

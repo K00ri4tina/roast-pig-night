@@ -159,5 +159,12 @@ export function play(kind) {
       tone('sawtooth', 420, 860, 0.14, 0.16);
       tone('sawtooth', 680, 980, 0.12, 0.14, 0.1);
       break;
+    case 'blackout':
+      tone('sawtooth', 260, 55, 0.55, 0.22);
+      tone('sine', 180, 40, 0.6, 0.18, 0.08);
+      break;
+    case 'callout':
+      tone('sine', 660, 880, 0.08, 0.14);
+      break;
   }
 }

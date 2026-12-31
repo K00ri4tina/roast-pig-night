@@ -34,7 +34,8 @@ camera.position.set(0, 30, 26);
 camera.lookAt(0, 0, 0);
 
 // 温暖烘焙店灯光：暖奶油天光 + 柔暖斜射主光 + 烤炉常亮暖橘炉火
-scene.add(new THREE.HemisphereLight(0xfff1d6, 0x6b4135, 1.35));
+const hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x6b4135, 1.35);
+scene.add(hemiLight);
 const sun = new THREE.DirectionalLight(0xffdfb8, 1.65);
 sun.position.set(12, 26, 16);
 sun.castShadow = true;
@@ -245,8 +246,9 @@ function handle(m) {
     case 'fx': onFx(m); break;
     case 'emote': {
       const e = ents.get(m.id); if (!e) break;
-      const em = ['', '🎉', '😂', '🤷'][m.n] || '❗';
-      floatText(em, e.group.position.x, 2.9, e.group.position.z);
+      const em = ['', '👉 在这边！', '🔥 快顶门！', '🐷 是真的！', '😂 别撞我！'][m.n] || '❗';
+      SFX.play('callout');
+      floatText(em, e.group.position.x, 3.0, e.group.position.z, '#ffe37a');
       break;
     }
     case 'result': showResult(m); break;
@@ -282,7 +284,11 @@ function showOnly(which) {
 function onFx(m) {
   const y = 1.5;
   switch (m.k) {
-    case 'poof': SFX.play('poof'); burst(m.x, 0.6, m.z, 0xfffaf0, 30, 4, 1.6); floatText('噗！', m.x, 2.2, m.z, '#ffffff'); break;
+    case 'poof': SFX.play('poof'); burst(m.x, 0.6, m.z, 0xfffaf0, 30, 4, 1.6); floatText(m.pen ? `噗！-${m.pen}秒` : '噗！', m.x, 2.2, m.z, '#ff9eb5'); break;
+    case 'teambonk': SFX.play('bonk'); burst(m.x, 1, m.z, 0xffe066, 12, 2.5, 0.7); floatText('💥 误伤队友！', m.x, 2.4, m.z, '#ffd25a'); break;
+    case 'blackout': SFX.play('blackout'); banner('⚡ 突然停电 15 秒！只剩炉火和猪头小火苗！', 2.8); break;
+    case 'oilrush': SFX.play('barrel'); banner('🛢️ 进货啦！店里多了一批食用油桶！', 2.4); break;
+    case 'breadrush': SFX.play('ding'); banner('🍞 新鲜面包出炉！全场补满！', 2.4); break;
     case 'caught': SFX.play('caught'); floatText('抓到了！', m.x, 2.6, m.z, '#ffd27a'); banner(`🐷 ${m.name} 抓到了猪猪！`, 2); break;
     case 'escape': SFX.play('escape'); burst(m.x, 1.2, m.z, 0xffb3c6, 16, 3); floatText('挣脱了！', m.x, 2.6, m.z, '#ffb3c6'); banner('猪猪挣脱了！', 1.5); break;
     case 'oven': SFX.play('oven'); banner('🔥 猪猪被塞进烤箱！快顶住门！', 2.2); break;
@@ -384,7 +390,7 @@ function setupHud() {
     $('roleTag').textContent = '真猪猪';
     $('cds').classList.remove('hidden');
     $('chefCds').classList.add('hidden');
-    $('help').innerHTML = '<kbd>WASD</kbd> 移动 · <kbd>空格</kbd> 跳/挣扎 · <kbd>E</kbd> 吃面包 · <kbd>1</kbd>吃 <kbd>2</kbd>睡 <kbd>3</kbd>滚 <kbd>4</kbd>立正 · <kbd>C</kbd> 镜头';
+    $('help').innerHTML = '<kbd>WASD</kbd> 移动(可钻前柜台底) · <kbd>Ctrl</kbd> 慢走装AI · <kbd>空格</kbd> 跳/挣扎 · <kbd>E</kbd> 吃面包 · <kbd>1</kbd>吃 <kbd>2</kbd>睡 <kbd>3</kbd>滚 <kbd>4</kbd>立正';
   } else {
     const r = roster.find((p) => p.id === myId);
     const jk = r?.job || 'baker';
@@ -395,7 +401,7 @@ function setupHud() {
     $('skillName').textContent = job.skill;
     $('cds').classList.add('hidden');
     $('chefCds').classList.remove('hidden');
-    $('help').innerHTML = `<kbd>WASD</kbd> 移动 · <kbd>E</kbd> 抓/扔/进烤箱 · <kbd>F</kbd> 标记 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 表情 · <kbd>C</kbd> 镜头`;
+    $('help').innerHTML = '<kbd>WASD</kbd> 移动 · <kbd>E</kbd> 抓/扔/进烤箱 · <kbd>F</kbd> 标记 · <kbd>1</kbd>在这 <kbd>2</kbd>顶门 <kbd>3</kbd>真的 <kbd>4</kbd>别撞 · <kbd>C</kbd> 镜头';
   }
 }
 
@@ -508,7 +514,7 @@ function renderRoster() {
 
 // ================= 输入 =================
 const keys = new Set();
-let lastIn = { mx: 9, mz: 9 };
+let lastIn = { mx: 9, mz: 9, walk: 0 };
 function readMove() {
   let mx = 0, mz = 0;
   if (keys.has('KeyW') || keys.has('ArrowUp')) mz -= 1;
@@ -516,12 +522,13 @@ function readMove() {
   if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
   const l = Math.hypot(mx, mz); if (l > 0) { mx /= l; mz /= l; }
-  return { mx: Math.round(mx * 100) / 100, mz: Math.round(mz * 100) / 100 };
+  const walk = (keys.has('ControlLeft') || keys.has('ControlRight')) ? 1 : 0;
+  return { mx: Math.round(mx * 100) / 100, mz: Math.round(mz * 100) / 100, walk };
 }
 function sendInput(force) {
   if (phase !== 'hide' && phase !== 'play') return;
   const v = readMove();
-  if (force || v.mx !== lastIn.mx || v.mz !== lastIn.mz) { send({ t: 'in', ...v }); lastIn = v; }
+  if (force || v.mx !== lastIn.mx || v.mz !== lastIn.mz || v.walk !== lastIn.walk) { send({ t: 'in', ...v }); lastIn = v; }
 }
 setInterval(() => sendInput(true), 250);
 
@@ -548,7 +555,7 @@ function onKeyAction(code) {
     case 'Digit1': act('emote', 1); break;
     case 'Digit2': act('emote', 2); break;
     case 'Digit3': act('emote', 3); break;
-    case 'Digit4': if (pig) act('emote', 4); break;
+    case 'Digit4': act('emote', 4); break;
     case 'KeyC': camMode = camMode === 'follow' ? 'overview' : 'follow'; break;
   }
 }
@@ -678,6 +685,12 @@ function frame() {
     }
     if (best) { aimRing.visible = true; aimRing.position.set(best.group.position.x, 0.04, best.group.position.z); }
   }
+
+  // 停电光影平滑过渡（停电时只剩暖橘烤炉火光、着火油污和猪头小火苗发光！）
+  const blackout = !!(lastSnap && lastSnap.bo && phase === 'play');
+  const lk = 1 - Math.exp(-dt * 4);
+  hemiLight.intensity += ((blackout ? 0.14 : 1.35) - hemiLight.intensity) * lk;
+  sun.intensity += ((blackout ? 0.08 : 1.65) - sun.intensity) * lk;
 
   // 烤箱
   const roasting = !!(lastSnap && lastSnap.ov && phase === 'play');
