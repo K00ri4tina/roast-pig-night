@@ -22,103 +22,169 @@ html, body {
 #game { position: fixed; inset: 0; }
 .hidden { display: none !important; }
 
-/* ================= 左右分栏（把3D烘焙店露在左侧！） ================= */
+/* ================= 1:1 主页插画底图 + 四角餐布与厨具装饰 ================= */
+#lobbyBackdrop { position: fixed; inset: 0; z-index: 15; overflow: hidden; pointer-events: none; }
+.lobby-art {
+  position: absolute; inset: -1.5%;
+  background: url('/assets/lobby-bg.jpg') center center / cover no-repeat;
+  animation: gentlePan 18s ease-in-out infinite alternate;
+}
+@keyframes gentlePan { from { transform: scale(1.01) translateX(0); } to { transform: scale(1.045) translateX(-0.8%); } }
+.lobby-vignette {
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at 38% 55%, transparent 45%, rgba(28, 14, 10, 0.32) 100%);
+}
+.corner-cloth {
+  position: absolute; width: 190px; height: 190px; border: 4px solid var(--ink);
+  background-color: #f9ebd0;
+  background-image:
+    repeating-linear-gradient(45deg, rgba(212, 168, 118, 0.35) 0 14px, transparent 14px 28px),
+    repeating-linear-gradient(-45deg, rgba(212, 168, 118, 0.35) 0 14px, transparent 14px 28px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.corner-cloth.tr { top: -105px; right: -105px; transform: rotate(45deg); }
+.corner-cloth.bl { bottom: -105px; left: -105px; transform: rotate(45deg); }
+.corner-prop { position: absolute; width: 72px; height: 72px; filter: drop-shadow(0 4px 6px rgba(40, 18, 8, 0.45)); }
+.corner-prop.whisk { top: 8px; right: 10px; }
+.corner-prop.spoon { bottom: 8px; left: 10px; }
+.corner-prop.fork { bottom: 8px; right: 10px; }
+.sparkle {
+  position: absolute; color: #ffe37a; font-size: 22px; text-shadow: 0 0 10px rgba(255, 210, 90, 0.85), 0 2px 0 var(--ink);
+  animation: twinkle 2.4s ease-in-out infinite;
+}
+.sparkle.s1 { top: 14px; right: 92px; animation-delay: 0s; }
+.sparkle.s2 { bottom: 18px; left: 86px; font-size: 24px; animation-delay: .6s; }
+.sparkle.s3 { bottom: 26px; right: 88px; font-size: 24px; animation-delay: 1.2s; }
+.sparkle.s4 { top: 44%; right: 495px; font-size: 16px; animation-delay: 1.8s; }
+@keyframes twinkle { 0%,100% { transform: scale(0.85) rotate(0deg); opacity: 0.7; } 50% { transform: scale(1.2) rotate(12deg); opacity: 1; } }
+
+/* ================= 左右分栏 ================= */
 .screen-split {
   position: fixed; inset: 0; z-index: 20; pointer-events: none;
   display: flex; align-items: center; justify-content: space-between;
-  padding: 28px clamp(20px, 4vw, 56px); gap: 24px;
+  padding: 26px clamp(24px, 4.5vw, 60px); gap: 24px;
 }
 .hero-left {
-  align-self: flex-start; margin-top: 12px; pointer-events: auto;
+  align-self: flex-start; margin-top: 22px; pointer-events: auto;
   display: flex; flex-direction: column; align-items: flex-start; gap: 14px;
 }
 
-/* 粗描边暖色卡通大标题 */
-.game-title-wrap { position: relative; display: flex; align-items: center; gap: 10px; }
+/* 1:1 粗描边暖金卡通大标题 + 定制 SVG 小猪 */
+.game-title-wrap { position: relative; display: flex; align-items: center; gap: 4px; }
 .game-title {
-  font-size: clamp(42px, 5vw, 66px); font-weight: 900; letter-spacing: 3px; line-height: 1.05;
-  color: #ffd86b;
-  -webkit-text-stroke: 3px var(--ink);
+  font-size: clamp(48px, 5.8vw, 76px); font-weight: 900; letter-spacing: 4px; line-height: 1;
+  background: linear-gradient(180deg, #fff6c2 0%, #ffd55c 45%, #f38e2d 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 3.5px var(--ink);
   paint-order: stroke fill;
-  text-shadow: 0 6px 0 var(--ink), 0 12px 24px rgba(0, 0, 0, 0.48);
+  filter: drop-shadow(0 6px 0 var(--ink)) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45));
   transform: rotate(-2deg);
 }
-.title-pig-badge {
-  position: relative; width: 68px; height: 68px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffd5e0, #f48ca8);
-  border: 4px solid var(--ink); box-shadow: 0 5px 0 var(--ink), 0 10px 20px rgba(0,0,0,.35);
-  display: flex; align-items: center; justify-content: center; font-size: 38px;
-  transform: rotate(6deg);
+.mascot-svg {
+  width: clamp(74px, 7.5vw, 98px); height: auto; margin-left: -4px; margin-top: -12px;
+  filter: drop-shadow(0 5px 0 rgba(74, 38, 18, 0.75));
+  animation: bobPig 2.6s ease-in-out infinite;
 }
-.badge-hat { position: absolute; top: -18px; left: 10px; font-size: 28px; transform: rotate(-12deg); }
-.badge-fire { position: absolute; top: -22px; right: 2px; font-size: 22px; animation: flicker 1.2s ease-in-out infinite; }
-@keyframes flicker { 0%,100% { transform: scale(1) rotate(-6deg); } 50% { transform: scale(1.18) rotate(8deg); } }
+@keyframes bobPig { 0%,100% { transform: translateY(0) rotate(2deg); } 50% { transform: translateY(-5px) rotate(-2deg); } }
 
-.hero-tag {
-  background: var(--cream); color: var(--ink); font-weight: 800; font-size: 14px;
-  padding: 6px 16px; border-radius: 999px; border: 3px solid var(--ink);
-  box-shadow: 0 4px 0 var(--ink);
-}
-
-/* 烘焙店小票房间码 */
-.receipt-ticket {
-  display: flex; align-items: center; gap: 12px;
-  background: var(--cream); border: 3.5px solid var(--ink); border-radius: 14px;
-  padding: 10px 14px; box-shadow: 0 6px 0 var(--ink), 0 12px 24px rgba(0,0,0,.35);
+.ticket-row { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+.online-cloud {
+  display: inline-flex; align-items: center; gap: 7px; margin-top: 10px;
+  background: #fff7e6; color: var(--ink); font-weight: 900; font-size: 14px;
+  padding: 7px 16px; border-radius: 999px; border: 3px solid var(--ink);
+  box-shadow: 0 4px 0 var(--ink), 0 8px 16px rgba(0,0,0,.28);
   transform: rotate(-1.5deg);
 }
+.online-cloud i { width: 8px; height: 8px; border-radius: 50%; background: #49b85c; display: inline-block; }
+
+/* 双木夹挂着的条形码小票房间码 */
+.receipt-ticket {
+  position: relative; display: flex; align-items: center; gap: 12px;
+  background: linear-gradient(180deg, #fffdf6, #f4e2c2);
+  border: 3.5px solid var(--ink); border-radius: 12px;
+  padding: 12px 14px; box-shadow: 0 6px 0 var(--ink), 0 12px 24px rgba(0,0,0,.38);
+  transform: rotate(-2.2deg);
+}
+.ticket-pins { position: absolute; top: -15px; left: 18px; right: 18px; display: flex; justify-content: space-between; pointer-events: none; }
+.ticket-pins i {
+  width: 11px; height: 22px; border-radius: 4px;
+  background: linear-gradient(180deg, #d69354, #8c4f23); border: 2.5px solid var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+}
 .barcode {
-  width: 24px; height: 50px; border-radius: 3px; opacity: 0.78;
+  width: 24px; height: 50px; border-radius: 2px; opacity: 0.82;
   background: repeating-linear-gradient(180deg, var(--ink) 0 3px, transparent 3px 6px, var(--ink) 6px 10px, transparent 10px 12px);
 }
-.ticket-label { font-size: 12px; font-weight: 800; color: #8c5a38; }
-.ticket-code { font-size: 36px; font-weight: 900; letter-spacing: 5px; color: var(--ink); line-height: 1; }
-.copy-btn { padding: 8px 12px !important; display: flex; flex-direction: column; align-items: center; line-height: 1.1; font-size: 18px !important; }
-.copy-btn small { font-size: 11px; margin-top: 2px; }
+.ticket-label { font-size: 12px; font-weight: 800; color: #7a4b2b; }
+.ticket-code { font-size: 36px; font-weight: 900; letter-spacing: 4px; color: var(--ink); line-height: 1; }
+.copy-btn { padding: 8px 12px !important; font-size: 20px !important; line-height: 1; }
 .invite-url-pill {
-  background: rgba(74, 38, 18, 0.78); color: #ffebc7; font-size: 12px; font-weight: 600;
-  padding: 5px 12px; border-radius: 999px; border: 2px solid rgba(255, 224, 160, 0.45);
+  background: rgba(58, 28, 12, 0.78); color: #ffebc7; font-size: 11px; font-weight: 600;
+  padding: 4px 12px; border-radius: 999px; border: 2px solid rgba(255, 224, 160, 0.4);
   max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-/* ================= 木质夹板 + 红丝带 + 奶油羊皮纸（烘焙店排班板） ================= */
+/* ================= 1:1 木夹板 + 折尾红丝带 + 卷角羊皮纸 ================= */
+.roster-wrap { position: relative; pointer-events: auto; display: flex; align-items: flex-end; }
+.leave-btn {
+  position: absolute; left: -94px; bottom: 8px; cursor: pointer;
+  background: linear-gradient(180deg, #9c6137, #6d3d1d); color: #fff4de;
+  border: 3px solid var(--ink); border-radius: 10px; padding: 6px 12px;
+  font-family: inherit; font-size: 13px; font-weight: 900;
+  box-shadow: 0 4px 0 var(--ink); transition: transform .08s;
+}
+.leave-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.leave-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+
 .clipboard {
   pointer-events: auto; position: relative;
-  background: linear-gradient(180deg, #b56c39, #8d4e24);
-  border: 4px solid var(--ink); border-radius: 26px; padding: 14px;
-  box-shadow: 0 10px 0 var(--ink), 0 22px 48px rgba(0, 0, 0, 0.52);
+  background: linear-gradient(180deg, #be733d, #8c4d23);
+  border: 4px solid var(--ink); border-radius: 24px; padding: 14px;
+  box-shadow: 0 10px 0 var(--ink), 0 22px 48px rgba(0, 0, 0, 0.55);
   max-height: 92vh; display: flex; flex-direction: column;
 }
 .login-board { width: min(410px, 92vw); }
-.roster-board { width: min(490px, 94vw); }
+.roster-board { width: min(470px, 94vw); }
 .result-board {
   position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
   z-index: 25; width: min(520px, 94vw);
 }
 
-.clip-pins { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); display: flex; gap: 150px; pointer-events: none; }
+.clip-pins { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); display: flex; gap: 196px; pointer-events: none; z-index: 3; }
 .clip-pins i {
-  display: block; width: 18px; height: 26px; border-radius: 6px;
-  background: linear-gradient(180deg, #c98148, #7d431d); border: 3px solid var(--ink);
+  display: block; width: 20px; height: 32px; border-radius: 6px;
+  background: linear-gradient(180deg, #d79253, #8c4f24); border: 3.5px solid var(--ink);
   box-shadow: 0 3px 0 var(--ink);
 }
 
 .ribbon {
-  position: relative; margin: -24px auto 8px; z-index: 2;
-  background: linear-gradient(180deg, #f25a6a, #c82a3d);
+  position: relative; margin: -24px auto 8px; z-index: 4;
+  background: linear-gradient(180deg, #f25a6a, #c8283b);
   border: 3.5px solid var(--ink); border-radius: 12px;
-  padding: 6px 28px; box-shadow: 0 4px 0 var(--ink);
+  padding: 6px 34px; box-shadow: 0 4px 0 var(--ink);
 }
+.ribbon::before, .ribbon::after {
+  content: ''; position: absolute; top: 8px; width: 20px; height: 28px; z-index: -1;
+  background: #9e1b2c; border: 3px solid var(--ink);
+}
+.ribbon::before { left: -14px; transform: skewY(-12deg); border-radius: 4px 0 0 4px; }
+.ribbon::after { right: -14px; transform: skewY(12deg); border-radius: 0 4px 4px 0; }
 .ribbon span {
-  font-size: 20px; font-weight: 900; color: #fff8ea; letter-spacing: 2px;
+  font-size: 21px; font-weight: 900; color: #fff8ea; letter-spacing: 2px;
   text-shadow: 0 2px 0 var(--ink);
 }
 
 .parchment {
-  background: linear-gradient(180deg, #fff9ec, #f7e6c4);
-  border: 3px solid var(--ink); border-radius: 18px;
-  padding: 16px 18px 18px; overflow-y: auto;
-  box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.7);
+  position: relative;
+  background: linear-gradient(180deg, #fffaf0, #f5e2be);
+  border: 3px solid var(--ink); border-radius: 16px 16px 26px 16px;
+  padding: 14px 16px 16px; overflow-y: auto;
+  box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.72);
+}
+.parchment::after {
+  content: ''; position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; pointer-events: none;
+  background: linear-gradient(135deg, #e5c899 50%, #8c4d23 51%);
+  border-top-left-radius: 10px;
 }
 .board-intro { margin: 2px 0 16px; text-align: center; font-size: 14px; font-weight: 700; color: #7a4827; line-height: 1.55; }
 
@@ -206,17 +272,19 @@ input::placeholder { color: #b69478; font-weight: 600; }
 }
 .step-val { min-width: 18px; text-align: center; font-weight: 900; font-size: 14px; color: #c92237; }
 
-#jobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+#jobs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 8px; }
 #jobs button {
-  cursor: pointer; font-family: inherit; color: var(--ink); text-align: center;
-  background: #fffdf5; border: 2.5px solid #b58962; border-radius: 14px;
-  padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  cursor: pointer; font-family: inherit; color: var(--ink); text-align: left;
+  width: calc(33.33% - 6px); min-width: 124px;
+  background: #fffdf5; border: 2.5px solid #b58962; border-radius: 13px;
+  padding: 7px 8px; display: flex; flex-direction: column; gap: 2px;
   box-shadow: 0 4px 0 #b58962; transition: all .1s;
 }
 #jobs button:hover { transform: translateY(-2px); background: #fff; }
-#jobs button .job-ico { font-size: 24px; line-height: 1; }
+#jobs button .job-top { display: flex; align-items: center; gap: 5px; }
+#jobs button .job-ico { font-size: 20px; line-height: 1; }
 #jobs button .job-name { font-size: 13px; font-weight: 900; }
-#jobs button .job-skill { font-size: 11px; font-weight: 700; color: #8c5a38; }
+#jobs button .job-skill { font-size: 11px; font-weight: 700; color: #8c5a38; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #jobs button.sel {
   background: linear-gradient(180deg, #fff1b8, #ffd66b); border-color: var(--ink);
   box-shadow: 0 4px 0 var(--ink); transform: translateY(-1px);
@@ -224,9 +292,11 @@ input::placeholder { color: #b69478; font-weight: 600; }
 
 .job-desc {
   background: #fff2cc; border: 2px dashed #c48836; border-radius: 12px;
-  padding: 8px 10px; margin-bottom: 12px; font-size: 12px; font-weight: 700; color: #6e3e17; line-height: 1.45;
+  padding: 7px 10px; margin-bottom: 8px; font-size: 12px; font-weight: 700; color: #6e3e17; line-height: 1.45;
 }
-.start-btn { font-size: 20px; padding: 13px; }
+.ready-line { text-align: center; font-size: 13px; font-weight: 900; color: #7a4b2b; margin: 4px 0 8px; }
+.start-btn-wrap { padding: 4px; border-radius: 18px; background: linear-gradient(180deg, #ffe994, #e4a329); border: 2.5px solid var(--ink); box-shadow: 0 4px 0 var(--ink); }
+.start-btn { font-size: 20px; padding: 11px; box-shadow: inset 0 3px 0 rgba(255,255,255,.45) !important; }
 
 kbd {
   display: inline-block; padding: 1px 6px; border-radius: 6px; font-family: inherit;

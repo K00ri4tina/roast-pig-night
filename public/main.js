@@ -275,6 +275,7 @@ function onPhase(p) {
 
 function showOnly(which) {
   for (const id of ['lobby', 'room', 'hud', 'result']) $(id).classList.toggle('hidden', id !== which);
+  $('lobbyBackdrop').classList.toggle('hidden', which !== 'lobby' && which !== 'room');
   if (which !== 'hud') { $('curtain').classList.add('hidden'); $('banner').classList.add('hidden'); }
 }
 
@@ -464,9 +465,10 @@ $('btnMute').textContent = SFX.isMuted() ? '🔇' : '🔊';
 $('btnMute').onclick = () => { $('btnMute').textContent = SFX.toggleMute() ? '🔇' : '🔊'; };
 $('btnCopy').onclick = () => {
   navigator.clipboard?.writeText($('inviteLink').textContent);
-  $('btnCopy').innerHTML = '✅<small>已复制</small>';
-  setTimeout(() => { $('btnCopy').innerHTML = '📋<small>复制</small>'; }, 1500);
+  $('btnCopy').textContent = '✅';
+  setTimeout(() => { $('btnCopy').textContent = '📋'; }, 1500);
 };
+$('btnLeave').onclick = () => { location.href = '/'; };
 
 function renderRoster() {
   if (phase !== 'lobby') return;
@@ -474,13 +476,14 @@ function renderRoster() {
   const amChef = me ? me.role === 'chef' : !isHost;
   $('roomCode').textContent = roomCode;
   $('inviteLink').textContent = `${location.origin}/?room=${roomCode}`;
+  $('onlineCount').textContent = `多人在线 · ${roster.length + aiChefs}/${C.MAX_PLAYERS}`;
   const listHtml = roster.map((p) => {
     const ico = p.role === 'pig' ? '🐷' : (JOB_ICONS[p.job] || '👨‍🍳');
     const tagCls = p.role === 'pig' ? 'tag pig' : 'tag';
-    const tagTxt = p.role === 'pig' ? '主播猪猪' : `✓ ${C.JOBS[p.job]?.name || '准备就绪'}`;
-    return `<li><span class="p-left"><span class="p-ava">${ico}</span>${esc(p.name)}${p.id === myId ? '（你）' : ''}</span><span class="${tagCls}">${tagTxt}</span></li>`;
+    const tagTxt = p.role === 'pig' ? '✓ 主播猪猪' : `✓ 准备就绪`;
+    return `<li><span class="p-left"><span class="p-ava">${ico}</span>${esc(p.name)}${p.isHost ? '（房主）' : ''}${p.id === myId && !p.isHost ? '（你）' : ''}</span><span class="${tagCls}">${tagTxt}</span></li>`;
   }).join('');
-  const botHint = aiChefs > 0 ? `<li><span class="p-left"><span class="p-ava">🤖</span>AI 观众 × ${aiChefs}</span><span class="tag">✓ 陪玩就绪</span></li>` : '';
+  const botHint = aiChefs > 0 ? `<li><span class="p-left"><span class="p-ava">🤖</span>AI 观众 × ${aiChefs}</span><span class="tag">✓ 准备就绪</span></li>` : '';
   $('playerList').innerHTML = listHtml + botHint;
   $('hostOpts').classList.toggle('hidden', !isHost);
   if (isHost) {
@@ -489,12 +492,14 @@ function renderRoster() {
     $('botCount').textContent = aiChefs;
   }
   $('btnStart').classList.toggle('hidden', !isHost);
-  $('waitHint').textContent = isHost ? '可以切身份或加 AI 观众单人试玩，也可以把小票房间码发给朋友' : '等待房主点击开始游戏…';
+  $('btnStart').parentElement.classList.toggle('hidden', !isHost);
+  $('readyLine').classList.toggle('hidden', !isHost);
+  $('waitHint').textContent = isHost ? '全员已就绪！点击开始或分享房间码给朋友' : '等待房主点击开始游戏…';
   $('jobBox').classList.toggle('hidden', !amChef);
   if (amChef) {
     const curJob = me?.job || 'baker';
     $('jobs').innerHTML = Object.entries(C.JOBS).map(([k, j]) =>
-      `<button data-job="${k}" class="${curJob === k ? 'sel' : ''}"><span class="job-ico">${JOB_ICONS[k] || '👨‍🍳'}</span><span class="job-name">${j.name}</span><span class="job-skill">${j.skill} · ${j.cd}s</span></button>`).join('');
+      `<button data-job="${k}" class="${curJob === k ? 'sel' : ''}"><div class="job-top"><span class="job-ico">${JOB_ICONS[k] || '👨‍🍳'}</span><span class="job-name">${j.name}</span></div><span class="job-skill">${j.skill} · ${j.cd}s</span></button>`).join('');
     $('jobs').querySelectorAll('button').forEach((b) => { b.onclick = () => send({ t: 'job', job: b.dataset.job }); });
     const cj = C.JOBS[curJob] || C.JOBS.baker;
     $('jobDesc').textContent = `【${cj.name} · ${cj.skill}】${cj.desc}`;

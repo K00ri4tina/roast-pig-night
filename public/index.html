@@ -10,23 +10,73 @@
 <body>
   <div id="game"></div>
 
-  <!-- ================= 首页大厅（左侧露3D烘焙店，右侧菜单板） ================= -->
+  <!-- ================= 1:1 烘焙店主页插画底图 + 四角餐布厨具装饰 ================= -->
+  <div id="lobbyBackdrop">
+    <div class="lobby-art"></div>
+    <div class="lobby-vignette"></div>
+    <!-- 四角格子餐布与手绘风厨具装饰 -->
+    <div class="corner-cloth tr" aria-hidden="true"></div>
+    <div class="corner-cloth bl" aria-hidden="true"></div>
+    <svg class="corner-prop whisk" viewBox="0 0 80 80" aria-hidden="true">
+      <g transform="rotate(-35 40 40)" stroke="#4a2612" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="34" y="48" width="12" height="24" rx="6" fill="#d9a066"/>
+        <ellipse cx="40" cy="28" rx="14" ry="20" fill="none" stroke="#e9eef5" stroke-width="5"/>
+        <ellipse cx="40" cy="28" rx="14" ry="20" fill="none" stroke="#4a2612" stroke-width="2.5"/>
+        <ellipse cx="40" cy="28" rx="7" ry="20" fill="none" stroke="#4a2612" stroke-width="2.5"/>
+        <line x1="40" y1="8" x2="40" y2="48" stroke="#4a2612" stroke-width="2.5"/>
+      </g>
+    </svg>
+    <svg class="corner-prop spoon" viewBox="0 0 80 80" aria-hidden="true">
+      <g transform="rotate(-32 40 40)" stroke="#4a2612" stroke-width="3.5" stroke-linecap="round">
+        <rect x="35" y="38" width="10" height="32" rx="5" fill="#d7dee8"/>
+        <ellipse cx="40" cy="24" rx="14" ry="18" fill="#e6edf5"/>
+        <ellipse cx="37" cy="21" rx="5" ry="8" fill="#ffffff" stroke="none" opacity="0.7"/>
+      </g>
+    </svg>
+    <svg class="corner-prop fork" viewBox="0 0 80 80" aria-hidden="true">
+      <g transform="rotate(28 40 40)" stroke="#4a2612" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="35" y="38" width="10" height="32" rx="5" fill="#d7dee8"/>
+        <path d="M28 12 V28 Q28 38 40 38 Q52 38 52 28 V12 M36 12 V28 M44 12 V28" fill="none"/>
+      </g>
+    </svg>
+    <span class="sparkle s1">✦</span><span class="sparkle s2">★</span><span class="sparkle s3">✦</span><span class="sparkle s4">★</span>
+  </div>
+
+  <!-- ================= 首页大厅（1:1 复刻构图） ================= -->
   <div id="lobby" class="screen-split">
     <div class="hero-left">
       <div class="game-title-wrap">
         <div class="game-title">烤乳猪之夜</div>
-        <div class="title-pig-badge" aria-hidden="true">
-          <span class="badge-hat">🧙‍♀️</span>
-          <span class="badge-pig">🐷</span>
-          <span class="badge-fire">🔥</span>
-        </div>
+        <svg class="mascot-svg" viewBox="0 0 110 115" aria-hidden="true">
+          <g stroke="#4a2612" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M74 18 Q84 4 86 20 Q92 26 82 34 Q72 30 74 18 Z" fill="#ff8a24"/>
+            <path d="M78 22 Q82 14 83 23 Q86 26 80 30 Z" fill="#ffe46b" stroke="none"/>
+            <ellipse cx="52" cy="74" rx="34" ry="30" fill="#ffb3c6"/>
+            <path d="M22 62 Q14 48 30 50 Z" fill="#ff9eb8"/>
+            <path d="M82 62 Q90 48 74 50 Z" fill="#ff9eb8"/>
+            <ellipse cx="52" cy="78" rx="14" ry="10" fill="#ff8aa8"/>
+            <circle cx="47" cy="78" r="2.2" fill="#4a2612" stroke="none"/>
+            <circle cx="57" cy="78" r="2.2" fill="#4a2612" stroke="none"/>
+            <circle cx="37" cy="67" r="4.5" fill="#2c1610" stroke="none"/>
+            <circle cx="67" cy="67" r="4.5" fill="#2c1610" stroke="none"/>
+            <circle cx="35.5" cy="65.5" r="1.6" fill="#fff" stroke="none"/>
+            <circle cx="65.5" cy="65.5" r="1.6" fill="#fff" stroke="none"/>
+            <ellipse cx="29" cy="76" rx="5.5" ry="3.2" fill="#ff7396" stroke="none" opacity="0.65"/>
+            <ellipse cx="75" cy="76" rx="5.5" ry="3.2" fill="#ff7396" stroke="none" opacity="0.65"/>
+            <path d="M45 91 Q52 97 59 91" fill="none" stroke-width="3.2"/>
+            <ellipse cx="54" cy="48" rx="35" ry="9" fill="#3b2d4a" transform="rotate(-10 54 48)"/>
+            <path d="M32 48 L58 14 L76 44 Z" fill="#3b2d4a"/>
+            <path d="M37 44 L71 39 L74 45 L35 50 Z" fill="#9a42c8"/>
+            <rect x="49" y="38" width="12" height="10" rx="2" fill="#ffd25a" transform="rotate(-8 55 43)"/>
+          </g>
+        </svg>
       </div>
-      <div class="hero-tag">U3 深夜烘焙店 · 非对称派对乱斗</div>
+      <div class="online-cloud"><i></i>U3 深夜烘焙店 · 非对称派对</div>
     </div>
 
     <div class="clipboard login-board">
       <div class="clip-pins"><i></i><i></i></div>
-      <div class="ribbon"><span>🔥 深夜烘焙店开业</span></div>
+      <div class="ribbon"><span>深夜烘焙店开业</span></div>
       <div class="parchment">
         <p class="board-intro">真猪猪混在猪群里偷吃面包！<br>找出她，扛进大烤箱做成招牌烤乳猪！</p>
 
@@ -35,7 +85,7 @@
           <input id="name" maxlength="12" placeholder="输入昵称，如：莜山猪猪" />
         </div>
 
-        <button id="btnCreate" class="btn-3d btn-berry">🐷 创建房间（房主）</button>
+        <button id="btnCreate" class="btn-3d btn-berry">🔥 创建房间（房主）</button>
 
         <div class="chalk-divider"><span>或者加入好友房间</span></div>
 
@@ -48,64 +98,92 @@
     </div>
   </div>
 
-  <!-- ================= 房间等待（左侧标题+小票房间码，右侧烘焙店排班板） ================= -->
+  <!-- ================= 房间等待（1:1 复刻「烘焙店排班板」） ================= -->
   <div id="room" class="screen-split hidden">
     <div class="hero-left">
       <div class="game-title-wrap">
         <div class="game-title">烤乳猪之夜</div>
-        <div class="title-pig-badge" aria-hidden="true">
-          <span class="badge-hat">🧙‍♀️</span>
-          <span class="badge-pig">🐷</span>
-          <span class="badge-fire">🔥</span>
-        </div>
+        <svg class="mascot-svg" viewBox="0 0 110 115" aria-hidden="true">
+          <g stroke="#4a2612" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M74 18 Q84 4 86 20 Q92 26 82 34 Q72 30 74 18 Z" fill="#ff8a24"/>
+            <path d="M78 22 Q82 14 83 23 Q86 26 80 30 Z" fill="#ffe46b" stroke="none"/>
+            <ellipse cx="52" cy="74" rx="34" ry="30" fill="#ffb3c6"/>
+            <path d="M22 62 Q14 48 30 50 Z" fill="#ff9eb8"/>
+            <path d="M82 62 Q90 48 74 50 Z" fill="#ff9eb8"/>
+            <ellipse cx="52" cy="78" rx="14" ry="10" fill="#ff8aa8"/>
+            <circle cx="47" cy="78" r="2.2" fill="#4a2612" stroke="none"/>
+            <circle cx="57" cy="78" r="2.2" fill="#4a2612" stroke="none"/>
+            <circle cx="37" cy="67" r="4.5" fill="#2c1610" stroke="none"/>
+            <circle cx="67" cy="67" r="4.5" fill="#2c1610" stroke="none"/>
+            <circle cx="35.5" cy="65.5" r="1.6" fill="#fff" stroke="none"/>
+            <circle cx="65.5" cy="65.5" r="1.6" fill="#fff" stroke="none"/>
+            <ellipse cx="29" cy="76" rx="5.5" ry="3.2" fill="#ff7396" stroke="none" opacity="0.65"/>
+            <ellipse cx="75" cy="76" rx="5.5" ry="3.2" fill="#ff7396" stroke="none" opacity="0.65"/>
+            <path d="M45 91 Q52 97 59 91" fill="none" stroke-width="3.2"/>
+            <ellipse cx="54" cy="48" rx="35" ry="9" fill="#3b2d4a" transform="rotate(-10 54 48)"/>
+            <path d="M32 48 L58 14 L76 44 Z" fill="#3b2d4a"/>
+            <path d="M37 44 L71 39 L74 45 L35 50 Z" fill="#9a42c8"/>
+            <rect x="49" y="38" width="12" height="10" rx="2" fill="#ffd25a" transform="rotate(-8 55 43)"/>
+          </g>
+        </svg>
       </div>
 
-      <!-- 烘焙店小票房间码 -->
-      <div class="receipt-ticket">
-        <div class="barcode" aria-hidden="true"></div>
-        <div class="ticket-info">
-          <div class="ticket-label">房间代码</div>
-          <div id="roomCode" class="ticket-code">----</div>
+      <!-- 双木夹挂着的条形码小票房间码 + 多人在线云朵标 -->
+      <div class="ticket-row">
+        <div class="receipt-ticket">
+          <div class="ticket-pins"><i></i><i></i></div>
+          <div class="barcode" aria-hidden="true"></div>
+          <div class="ticket-info">
+            <div class="ticket-label">房间代码：</div>
+            <div id="roomCode" class="ticket-code">----</div>
+          </div>
+          <button id="btnCopy" class="btn-3d btn-butter copy-btn" title="复制邀请链接">📋</button>
         </div>
-        <button id="btnCopy" class="btn-3d btn-butter copy-btn" title="复制邀请链接">📋<small>复制</small></button>
+        <div class="online-cloud"><i></i><span id="onlineCount">多人在线 · 1/13</span></div>
       </div>
       <div class="invite-url-pill"><span id="inviteLink"></span></div>
     </div>
 
-    <div class="clipboard roster-board">
-      <div class="clip-pins"><i></i><i></i></div>
-      <div class="ribbon"><span>烘焙店排班板</span></div>
-      <div class="parchment">
-        <ul id="playerList"></ul>
+    <div class="roster-wrap">
+      <div class="clipboard roster-board">
+        <div class="clip-pins"><i></i><i></i></div>
+        <div class="ribbon"><span>烘焙店排班板</span></div>
+        <div class="parchment">
+          <ul id="playerList"></ul>
 
-        <div id="hostOpts" class="hidden">
-          <div class="sub-head">
-            <span>房主单人 / 试玩设置</span>
-            <div class="stepper">
-              <span class="step-label">🤖 AI观众</span>
-              <button id="btnBotMinus" class="step-btn">−</button>
-              <span id="botCount" class="step-val">0</span>
-              <button id="btnBotPlus" class="step-btn">+</button>
+          <div id="hostOpts" class="hidden">
+            <div class="sub-head">
+              <span>房主试玩设置</span>
+              <div class="stepper">
+                <span class="step-label">🤖 AI观众</span>
+                <button id="btnBotMinus" class="step-btn">−</button>
+                <span id="botCount" class="step-val">0</span>
+                <button id="btnBotPlus" class="step-btn">+</button>
+              </div>
+            </div>
+            <div class="role-toggle">
+              <button id="btnAsPig" class="toggle-btn">🐷 我当猪猪</button>
+              <button id="btnAsChef" class="toggle-btn">👨‍🍳 我当观众（AI当真猪）</button>
             </div>
           </div>
-          <div class="role-toggle">
-            <button id="btnAsPig" class="toggle-btn">🐷 我当猪猪</button>
-            <button id="btnAsChef" class="toggle-btn">👨‍🍳 我当观众（AI当真猪）</button>
-          </div>
-        </div>
 
-        <div id="jobBox" class="hidden">
-          <div class="sub-head">
-            <span>角色分工</span>
-            <span class="sub-tip">局内按 <kbd>R</kbd> 放技能</span>
+          <div id="jobBox" class="hidden">
+            <div class="sub-head">
+              <span>角色分工</span>
+              <span class="sub-tip">局内按 <kbd>R</kbd> 放技能</span>
+            </div>
+            <div id="jobs"></div>
+            <div id="jobDesc" class="job-desc"></div>
           </div>
-          <div id="jobs"></div>
-          <div id="jobDesc" class="job-desc"></div>
-        </div>
 
-        <button id="btnStart" class="btn-3d btn-berry start-btn hidden">🔥 开始游戏！</button>
-        <p id="waitHint" class="wait-hint"></p>
+          <div class="ready-line" id="readyLine">全员已就绪！</div>
+          <div class="start-btn-wrap">
+            <button id="btnStart" class="btn-3d btn-berry start-btn hidden">🔥 开始游戏！</button>
+          </div>
+          <p id="waitHint" class="wait-hint"></p>
+        </div>
       </div>
+      <button id="btnLeave" class="leave-btn">退出房间</button>
     </div>
   </div>
 
