@@ -45,33 +45,12 @@
   <!-- ================= 首页大厅（1:1 复刻构图） ================= -->
   <div id="lobby" class="screen-split">
     <div class="hero-left">
-      <div class="game-title-wrap">
-        <div class="game-title">烤乳猪之夜</div>
-        <svg class="mascot-svg" viewBox="0 0 110 115" aria-hidden="true">
-          <g stroke="#4a2612" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
-            <path d="M74 18 Q84 4 86 20 Q92 26 82 34 Q72 30 74 18 Z" fill="#ff8a24"/>
-            <path d="M78 22 Q82 14 83 23 Q86 26 80 30 Z" fill="#ffe46b" stroke="none"/>
-            <ellipse cx="52" cy="74" rx="34" ry="30" fill="#ffb3c6"/>
-            <path d="M22 62 Q14 48 30 50 Z" fill="#ff9eb8"/>
-            <path d="M82 62 Q90 48 74 50 Z" fill="#ff9eb8"/>
-            <ellipse cx="52" cy="78" rx="14" ry="10" fill="#ff8aa8"/>
-            <circle cx="47" cy="78" r="2.2" fill="#4a2612" stroke="none"/>
-            <circle cx="57" cy="78" r="2.2" fill="#4a2612" stroke="none"/>
-            <circle cx="37" cy="67" r="4.5" fill="#2c1610" stroke="none"/>
-            <circle cx="67" cy="67" r="4.5" fill="#2c1610" stroke="none"/>
-            <circle cx="35.5" cy="65.5" r="1.6" fill="#fff" stroke="none"/>
-            <circle cx="65.5" cy="65.5" r="1.6" fill="#fff" stroke="none"/>
-            <ellipse cx="29" cy="76" rx="5.5" ry="3.2" fill="#ff7396" stroke="none" opacity="0.65"/>
-            <ellipse cx="75" cy="76" rx="5.5" ry="3.2" fill="#ff7396" stroke="none" opacity="0.65"/>
-            <path d="M45 91 Q52 97 59 91" fill="none" stroke-width="3.2"/>
-            <ellipse cx="54" cy="48" rx="35" ry="9" fill="#3b2d4a" transform="rotate(-10 54 48)"/>
-            <path d="M32 48 L58 14 L76 44 Z" fill="#3b2d4a"/>
-            <path d="M37 44 L71 39 L74 45 L35 50 Z" fill="#9a42c8"/>
-            <rect x="49" y="38" width="12" height="10" rx="2" fill="#ffd25a" transform="rotate(-8 55 43)"/>
-          </g>
-        </svg>
+      <div class="logo-stage">
+        <img src="/assets/logo.png" class="game-logo-img" alt="烤乳猪之夜" />
+        <div class="tag-row">
+          <div class="online-tag"><span class="tag-string"></span><i></i>U3 深夜烘焙店 · 非对称派对</div>
+        </div>
       </div>
-      <div class="online-cloud"><i></i>U3 深夜烘焙店 · 非对称派对</div>
     </div>
 
     <div class="clipboard login-board">
@@ -101,45 +80,21 @@
   <!-- ================= 房间等待（1:1 复刻「烘焙店排班板」） ================= -->
   <div id="room" class="screen-split hidden">
     <div class="hero-left">
-      <div class="game-title-wrap">
-        <div class="game-title">烤乳猪之夜</div>
-        <svg class="mascot-svg" viewBox="0 0 110 115" aria-hidden="true">
-          <g stroke="#4a2612" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
-            <path d="M74 18 Q84 4 86 20 Q92 26 82 34 Q72 30 74 18 Z" fill="#ff8a24"/>
-            <path d="M78 22 Q82 14 83 23 Q86 26 80 30 Z" fill="#ffe46b" stroke="none"/>
-            <ellipse cx="52" cy="74" rx="34" ry="30" fill="#ffb3c6"/>
-            <path d="M22 62 Q14 48 30 50 Z" fill="#ff9eb8"/>
-            <path d="M82 62 Q90 48 74 50 Z" fill="#ff9eb8"/>
-            <ellipse cx="52" cy="78" rx="14" ry="10" fill="#ff8aa8"/>
-            <circle cx="47" cy="78" r="2.2" fill="#4a2612" stroke="none"/>
-            <circle cx="57" cy="78" r="2.2" fill="#4a2612" stroke="none"/>
-            <circle cx="37" cy="67" r="4.5" fill="#2c1610" stroke="none"/>
-            <circle cx="67" cy="67" r="4.5" fill="#2c1610" stroke="none"/>
-            <circle cx="35.5" cy="65.5" r="1.6" fill="#fff" stroke="none"/>
-            <circle cx="65.5" cy="65.5" r="1.6" fill="#fff" stroke="none"/>
-            <ellipse cx="29" cy="76" rx="5.5" ry="3.2" fill="#ff7396" stroke="none" opacity="0.65"/>
-            <ellipse cx="75" cy="76" rx="5.5" ry="3.2" fill="#ff7396" stroke="none" opacity="0.65"/>
-            <path d="M45 91 Q52 97 59 91" fill="none" stroke-width="3.2"/>
-            <ellipse cx="54" cy="48" rx="35" ry="9" fill="#3b2d4a" transform="rotate(-10 54 48)"/>
-            <path d="M32 48 L58 14 L76 44 Z" fill="#3b2d4a"/>
-            <path d="M37 44 L71 39 L74 45 L35 50 Z" fill="#9a42c8"/>
-            <rect x="49" y="38" width="12" height="10" rx="2" fill="#ffd25a" transform="rotate(-8 55 43)"/>
-          </g>
-        </svg>
-      </div>
-
-      <!-- 双木夹挂着的条形码小票房间码 + 多人在线云朵标 -->
-      <div class="ticket-row">
-        <div class="receipt-ticket">
-          <div class="ticket-pins"><i></i><i></i></div>
-          <div class="barcode" aria-hidden="true"></div>
-          <div class="ticket-info">
-            <div class="ticket-label">房间代码：</div>
-            <div id="roomCode" class="ticket-code">----</div>
+      <div class="logo-stage">
+        <img src="/assets/logo.png" class="game-logo-img" alt="烤乳猪之夜" />
+        <!-- 双木夹挂在标题底部的条形码小票房间码 + 挂绳多人在线小标 -->
+        <div class="ticket-row">
+          <div class="receipt-ticket">
+            <div class="ticket-pins"><i></i><i></i></div>
+            <div class="barcode" aria-hidden="true"></div>
+            <div class="ticket-info">
+              <div class="ticket-label">房间代码：</div>
+              <div id="roomCode" class="ticket-code">----</div>
+            </div>
+            <button id="btnCopy" class="btn-3d btn-butter copy-btn" title="复制邀请链接">📋</button>
           </div>
-          <button id="btnCopy" class="btn-3d btn-butter copy-btn" title="复制邀请链接">📋</button>
+          <div class="online-tag"><span class="tag-string"></span><i></i><span id="onlineCount">多人在线 · 1/13</span></div>
         </div>
-        <div class="online-cloud"><i></i><span id="onlineCount">多人在线 · 1/13</span></div>
       </div>
       <div class="invite-url-pill"><span id="inviteLink"></span></div>
     </div>

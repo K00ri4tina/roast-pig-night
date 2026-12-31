@@ -69,47 +69,47 @@ html, body {
   display: flex; flex-direction: column; align-items: flex-start; gap: 14px;
 }
 
-/* 1:1 粗描边暖金卡通大标题 + 定制 SVG 小猪 */
-.game-title-wrap { position: relative; display: flex; align-items: center; gap: 4px; }
-.game-title {
-  font-size: clamp(48px, 5.8vw, 76px); font-weight: 900; letter-spacing: 4px; line-height: 1;
-  background: linear-gradient(180deg, #fff6c2 0%, #ffd55c 45%, #f38e2d 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  -webkit-text-stroke: 3.5px var(--ink);
-  paint-order: stroke fill;
-  filter: drop-shadow(0 6px 0 var(--ink)) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45));
-  transform: rotate(-2deg);
-}
-.mascot-svg {
-  width: clamp(74px, 7.5vw, 98px); height: auto; margin-left: -4px; margin-top: -12px;
-  filter: drop-shadow(0 5px 0 rgba(74, 38, 18, 0.75));
-  animation: bobPig 2.6s ease-in-out infinite;
-}
-@keyframes bobPig { 0%,100% { transform: translateY(0) rotate(2deg); } 50% { transform: translateY(-5px) rotate(-2deg); } }
-
-.ticket-row { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
-.online-cloud {
-  display: inline-flex; align-items: center; gap: 7px; margin-top: 10px;
-  background: #fff7e6; color: var(--ink); font-weight: 900; font-size: 14px;
-  padding: 7px 16px; border-radius: 999px; border: 3px solid var(--ink);
-  box-shadow: 0 4px 0 var(--ink), 0 8px 16px rgba(0,0,0,.28);
+/* 1:1 高清立体贴纸 Logo + 挂在底部的票据与吊牌 */
+.logo-stage { position: relative; display: flex; flex-direction: column; align-items: flex-start; }
+.game-logo-img {
+  width: clamp(360px, 44vw, 570px); height: auto; display: block; position: relative; z-index: 3;
+  filter: drop-shadow(0 10px 18px rgba(32, 14, 6, 0.55));
   transform: rotate(-1.5deg);
+  animation: bobLogo 3.6s ease-in-out infinite;
 }
-.online-cloud i { width: 8px; height: 8px; border-radius: 50%; background: #49b85c; display: inline-block; }
+@keyframes bobLogo { 0%,100% { transform: rotate(-1.5deg) translateY(0); } 50% { transform: rotate(-1.5deg) translateY(-4px); } }
+
+.tag-row { margin: -8px 0 0 28px; position: relative; z-index: 2; }
+.ticket-row { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin: -18px 0 0 22px; position: relative; z-index: 2; }
+
+/* 挂绳纸吊牌（多人在线） */
+.online-tag {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; margin-top: 18px;
+  background: linear-gradient(180deg, #fffdf7, #f3e2c4); color: var(--ink);
+  font-weight: 900; font-size: 14px; padding: 7px 18px 7px 14px;
+  border-radius: 6px 14px 14px 6px; border: 2.5px solid #9b6c43;
+  box-shadow: 0 5px 12px rgba(32, 14, 6, 0.35);
+  transform: rotate(3deg);
+}
+.online-tag .tag-string {
+  position: absolute; top: -18px; left: 8px; width: 2.5px; height: 22px;
+  background: #e6cca0; transform: rotate(-22deg); pointer-events: none;
+}
+.online-tag i { width: 8px; height: 8px; border-radius: 50%; background: #8c6239; display: inline-block; box-shadow: inset 0 1px 2px rgba(0,0,0,.4); }
 
 /* 双木夹挂着的条形码小票房间码 */
 .receipt-ticket {
   position: relative; display: flex; align-items: center; gap: 12px;
   background: linear-gradient(180deg, #fffdf6, #f4e2c2);
-  border: 3.5px solid var(--ink); border-radius: 12px;
-  padding: 12px 14px; box-shadow: 0 6px 0 var(--ink), 0 12px 24px rgba(0,0,0,.38);
-  transform: rotate(-2.2deg);
+  border: 2.5px solid #a87b4f; border-radius: 6px;
+  padding: 16px 16px 12px; box-shadow: 0 8px 18px rgba(24, 10, 4, 0.42);
+  transform: rotate(-2.4deg);
 }
-.ticket-pins { position: absolute; top: -15px; left: 18px; right: 18px; display: flex; justify-content: space-between; pointer-events: none; }
+.ticket-pins { position: absolute; top: -16px; left: 22px; right: 26px; display: flex; justify-content: space-between; pointer-events: none; z-index: 4; }
 .ticket-pins i {
-  width: 11px; height: 22px; border-radius: 4px;
-  background: linear-gradient(180deg, #d69354, #8c4f23); border: 2.5px solid var(--ink);
-  box-shadow: 0 2px 0 var(--ink);
+  width: 12px; height: 28px; border-radius: 3px;
+  background: linear-gradient(180deg, #d89b60, #9a5d2e); border: 2.5px solid var(--ink);
+  box-shadow: 0 2px 4px rgba(0,0,0,.35);
 }
 .barcode {
   width: 24px; height: 50px; border-radius: 2px; opacity: 0.82;
