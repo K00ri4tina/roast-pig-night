@@ -362,6 +362,15 @@ kbd {
 }
 .clock-mute:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 
+.time-penalty {
+  margin-top: -2px; padding: 2px 14px; border-radius: 999px;
+  background: linear-gradient(180deg, #ff5c6c, #c81e32); color: #fff8ea;
+  border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+  font-size: 18px; font-weight: 900; letter-spacing: 1px;
+  animation: penPop .3s cubic-bezier(.2, 1.4, .4, 1);
+}
+@keyframes penPop { from { transform: translateY(-8px) scale(.7); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
+
 /* 烤制进度 & 挣扎条 */
 #bars { width: min(320px, 78vw); }
 .gauge-card {

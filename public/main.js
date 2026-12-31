@@ -193,12 +193,18 @@ function updateFx(dt) {
   }
 }
 
-let bannerTimer = 0;
+let bannerTimer = 0, penTimer = 0;
 function banner(text, dur = 2) {
   const b = $('banner');
   b.textContent = text; b.classList.remove('hidden');
   b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
   bannerTimer = dur;
+}
+function showTimePenalty(sec) {
+  const el = $('timePenalty');
+  el.textContent = `-${sec}s`; el.classList.remove('hidden');
+  el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  penTimer = 1.4;
 }
 
 // ================= 网络 =================
@@ -284,7 +290,7 @@ function showOnly(which) {
 function onFx(m) {
   const y = 1.5;
   switch (m.k) {
-    case 'poof': SFX.play('poof'); burst(m.x, 0.6, m.z, 0xfffaf0, 30, 4, 1.6); floatText(m.pen ? `噗！-${m.pen}秒` : '噗！', m.x, 2.2, m.z, '#ff9eb5'); break;
+    case 'poof': SFX.play('poof'); burst(m.x, 0.6, m.z, 0xfffaf0, 30, 4, 1.6); floatText('噗！', m.x, 2.2, m.z, '#ffffff'); if (m.pen) showTimePenalty(m.pen); break;
     case 'teambonk': SFX.play('bonk'); burst(m.x, 1, m.z, 0xffe066, 12, 2.5, 0.7); floatText('💥 误伤队友！', m.x, 2.4, m.z, '#ffd25a'); break;
     case 'blackout': SFX.play('blackout'); banner('⚡ 突然停电 15 秒！只剩炉火和猪头小火苗！', 2.8); break;
     case 'oilrush': SFX.play('barrel'); banner('🛢️ 进货啦！店里多了一批食用油桶！', 2.4); break;
@@ -765,6 +771,7 @@ function frame() {
   camera.lookAt(camTarget.x, camTarget.y + 0.5, camTarget.z);
 
   if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) $('banner').classList.add('hidden'); }
+  if (penTimer > 0) { penTimer -= dt; if (penTimer <= 0) $('timePenalty').classList.add('hidden'); }
   updateFx(dt);
   renderer.render(scene, camera);
 }
