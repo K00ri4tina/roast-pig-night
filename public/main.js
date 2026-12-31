@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as C from './shared.js';
 import * as SFX from './sfx.js';
+import { mat, mesh, textSprite, buildBakeryScene, makePig, makeChef } from './scene3d.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -21,24 +22,28 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
 $('game').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x2b1d2e);
-scene.fog = new THREE.Fog(0x2b1d2e, 45, 80);
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+scene.background = new THREE.Color(0x281a24);
+scene.fog = new THREE.Fog(0x281a24, 48, 86);
+const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 200);
 camera.position.set(0, 30, 26);
 camera.lookAt(0, 0, 0);
 
-scene.add(new THREE.HemisphereLight(0xfff1e0, 0x4a3040, 1.1));
-const sun = new THREE.DirectionalLight(0xffe2c0, 1.8);
-sun.position.set(10, 28, 14);
+// 温暖烘焙店灯光：暖奶油天光 + 柔暖斜射主光 + 烤炉常亮暖橘炉火
+scene.add(new THREE.HemisphereLight(0xfff1d6, 0x6b4135, 1.35));
+const sun = new THREE.DirectionalLight(0xffdfb8, 1.65);
+sun.position.set(12, 26, 16);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0005;
 Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 20, bottom: -20, near: 1, far: 80 });
 scene.add(sun);
-const ovenLight = new THREE.PointLight(0xff7a2a, 0, 12);
-ovenLight.position.set(C.MAP.oven.x, 2, C.MAP.oven.z + C.MAP.oven.hz + 1);
+const ovenLight = new THREE.PointLight(0xff7e26, 10, 14);
+ovenLight.position.set(C.MAP.oven.x, 2.2, C.MAP.oven.z + C.MAP.oven.hz + 1.2);
 scene.add(ovenLight);
 
 addEventListener('resize', () => {
@@ -47,186 +52,24 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
 });
 
-const matCache = new Map();
-function mat(color, extra) {
-  if (extra) return new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.85, ...extra });
-  if (!matCache.has(color)) matCache.set(color, new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.85 }));
-  return matCache.get(color);
-}
-function mesh(geo, material, x = 0, y = 0, z = 0, shadow = true) {
-  const m = new THREE.Mesh(geo, material);
-  m.position.set(x, y, z);
-  m.castShadow = shadow; m.receiveShadow = true;
-  return m;
-}
-
-function textSprite(text, { size = 48, color = '#ffffff', bg = 'rgba(20,10,22,0.6)', scale = 1 } = {}) {
-  const c = document.createElement('canvas');
-  const ctx = c.getContext('2d');
-  const font = `bold ${size}px "Microsoft YaHei", sans-serif`;
-  ctx.font = font;
-  const w = Math.ceil(ctx.measureText(text).width + size * 0.7);
-  const h = Math.ceil(size * 1.45);
-  c.width = w; c.height = h;
-  ctx.font = font;
-  if (bg) {
-    ctx.fillStyle = bg;
-    const r = h / 2.4;
-    ctx.beginPath();
-    ctx.moveTo(r, 0); ctx.lineTo(w - r, 0); ctx.quadraticCurveTo(w, 0, w, r); ctx.lineTo(w, h - r);
-    ctx.quadraticCurveTo(w, h, w - r, h); ctx.lineTo(r, h); ctx.quadraticCurveTo(0, h, 0, h - r); ctx.lineTo(0, r);
-    ctx.quadraticCurveTo(0, 0, r, 0); ctx.fill();
-  }
-  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(text, w / 2, h / 2 + size * 0.04);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  sp.renderOrder = 10;
-  const sh = 0.45 * scale;
-  sp.scale.set(sh * w / h, sh, 1);
-  return sp;
-}
-
-// ================= 地图 =================
-function buildMap() {
-  const M = C.MAP;
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const ctx = c.getContext('2d');
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-    ctx.fillStyle = (i + j) % 2 ? '#c49a74' : '#b48a66';
-    ctx.fillRect(i * 64, j * 64, 64, 64);
-    ctx.strokeStyle = 'rgba(80,50,30,.25)'; ctx.strokeRect(i * 64, j * 64, 64, 64);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(10, 7); tex.colorSpace = THREE.SRGBColorSpace;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(M.maxX - M.minX, M.maxZ - M.minZ), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
-  scene.add(floor);
-  const outside = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x1f1624 }));
-  outside.rotation.x = -Math.PI / 2; outside.position.y = -0.02; scene.add(outside);
-
-  for (const w of M.walls) {
-    const m = mesh(new THREE.BoxGeometry(w.hx * 2, w.h, w.hz * 2), mat(0xe9d8c4), w.x, w.h / 2, w.z);
-    scene.add(m);
-    const trim = mesh(new THREE.BoxGeometry(w.hx * 2 + 0.02, 0.25, w.hz * 2 + 0.02), mat(0x7a2a35), w.x, w.h - 0.12, w.z, false);
-    scene.add(trim);
-  }
-  const colors = { counter: [0x8d5a3b, 0xe8d5b5], shelf: [0x6b4430, 0x8d5a3b], table: [0xa0704d, 0xc9946a], sacks: [0xeee6d6, 0xd8ccb4] };
-  for (const b of M.boxes) {
-    const [base, top] = colors[b.type] || [0x888888, 0xaaaaaa];
-    if (b.type === 'sacks') {
-      for (let i = 0; i < 4; i++) {
-        const s = mesh(new THREE.BoxGeometry(b.hx * 0.95, 0.6, b.hz * 0.95), mat(i % 2 ? base : top),
-          b.x + (i % 2 ? 0.5 : -0.5) * b.hx, 0.3, b.z + (i < 2 ? -0.5 : 0.5) * b.hz);
-        s.rotation.y = (i - 1.5) * 0.15; scene.add(s);
-      }
-      const s = mesh(new THREE.BoxGeometry(b.hx, 0.6, b.hz), mat(top), b.x, 0.9, b.z); s.rotation.y = 0.3; scene.add(s);
-      continue;
-    }
-    scene.add(mesh(new THREE.BoxGeometry(b.hx * 2, b.h - 0.12, b.hz * 2), mat(base), b.x, (b.h - 0.12) / 2, b.z));
-    scene.add(mesh(new THREE.BoxGeometry(b.hx * 2 + 0.1, 0.12, b.hz * 2 + 0.1), mat(top), b.x, b.h - 0.06, b.z));
-    if (b.type === 'counter' || b.type === 'table') {
-      // 柜台上的装饰面包
-      for (let i = -1; i <= 1; i++) {
-        const loaf = mesh(new THREE.CapsuleGeometry(0.15, 0.3, 3, 6), mat(0xd68a3c), b.x + i * (b.hx * 0.6), b.h + 0.15, b.z);
-        loaf.rotation.z = Math.PI / 2; scene.add(loaf);
-      }
-    }
-  }
-  // 大烤箱
-  const o = M.oven;
-  scene.add(mesh(new THREE.BoxGeometry(o.hx * 2, o.h, o.hz * 2), mat(0x8e3b2f), o.x, o.h / 2, o.z));
-  scene.add(mesh(new THREE.BoxGeometry(o.hx * 2 + 0.2, 0.3, o.hz * 2 + 0.2), mat(0x5a2620), o.x, o.h + 0.15, o.z));
-  scene.add(mesh(new THREE.CylinderGeometry(0.3, 0.35, 1.6, 8), mat(0x4a2020), o.x + 1, o.h + 1, o.z - 0.5));
-  const front = o.z + o.hz;
-  scene.add(mesh(new THREE.BoxGeometry(2.4, 1.6, 0.12), mat(0x2a1a1a), o.x, 1.1, front + 0.06));
-  ovenWindowMat = new THREE.MeshStandardMaterial({ color: 0x331100, emissive: 0xff5a00, emissiveIntensity: 0.15, flatShading: true });
-  ovenWindow = mesh(new THREE.BoxGeometry(1.9, 1.15, 0.06), ovenWindowMat, o.x, 1.1, front + 0.14, false);
-  scene.add(ovenWindow);
-  scene.add(mesh(new THREE.BoxGeometry(1.2, 0.12, 0.12), mat(0xc9a24a), o.x, 2.05, front + 0.2));
-  const sign = textSprite('🔥 招牌烤乳猪 🔥', { size: 64, color: '#ffd27a', bg: 'rgba(122,42,53,0.9)', scale: 2.2 });
-  sign.position.set(o.x, o.h + 1.6, o.z); scene.add(sign);
-  // 烤箱区域提示圈
-  const z = M.ovenZone;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(z.r - 0.15, z.r, 40), new THREE.MeshBasicMaterial({ color: 0xff8a3c, transparent: true, opacity: 0.35 }));
-  ring.rotation.x = -Math.PI / 2; ring.position.set(z.x, 0.02, z.z); scene.add(ring);
-  ovenRing = ring;
-function makeOilTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const ctx = c.getContext('2d');
-  // 不规则油渍主体（多层有机融合油滴）
-  const blobs = [
-    [128, 128, 72], [96, 114, 52], [162, 138, 48], [120, 166, 44], [152, 96, 40],
-    [76, 152, 30], [184, 110, 26], [62, 96, 14], [198, 162, 12], [142, 206, 10], [92, 62, 9],
-  ];
-  // 外层金棕色煎炸油边缘
-  ctx.fillStyle = 'rgba(128, 78, 18, 0.72)';
-  for (const [x, y, r] of blobs) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
-  // 内层深琥珀粘稠油面
-  const grad = ctx.createRadialGradient(118, 116, 12, 128, 128, 88);
-  grad.addColorStop(0, 'rgba(54, 32, 10, 0.94)');
-  grad.addColorStop(0.65, 'rgba(32, 18, 6, 0.92)');
-  grad.addColorStop(1, 'rgba(84, 48, 12, 0.78)');
-  ctx.fillStyle = grad;
-  for (const [x, y, r] of blobs) { ctx.beginPath(); ctx.arc(x, y, r * 0.86, 0, Math.PI * 2); ctx.fill(); }
-  // 油面高光反光弧
-  ctx.strokeStyle = 'rgba(255, 226, 150, 0.42)'; ctx.lineWidth = 7; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(118, 120, 42, Math.PI * 1.08, Math.PI * 1.48); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255, 245, 210, 0.55)'; ctx.lineWidth = 3.5;
-  ctx.beginPath(); ctx.arc(154, 134, 24, Math.PI * 1.15, Math.PI * 1.55); ctx.stroke();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-  // 油污贴图预生成（动态油污和油桶按快照创建）
-  oilTex = makeOilTexture();
-  // 扫地机器人（低阶魔导傀儡）
-  for (const r of M.roombas) {
-    const rg = new THREE.Group();
-    rg.add(mesh(new THREE.CylinderGeometry(0.62, 0.64, 0.18, 16), mat(0x2a2433), 0, 0.09, 0));
-    rg.add(mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.04, 16), mat(0x523c66), 0, 0.19, 0, false));
-    rg.add(mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 6), mat(0x7dff9a, { emissive: 0x44cc77, emissiveIntensity: 0.8 }), 0, 0.21, 0, false));
-    rg.add(mesh(new THREE.BoxGeometry(0.32, 0.08, 0.12), mat(0xff6b8b, { emissive: 0xff3d6a, emissiveIntensity: 0.5 }), 0, 0.11, 0.58, false));
-    rg.position.set(r.x, 0, r.z);
-    scene.add(rg);
-    roombaMeshes.push(rg);
-  }
-  // 可吃的面包
-  M.bread.forEach(([x, bz], i) => {
-    const g = new THREE.Group();
-    const plate = mesh(new THREE.CylinderGeometry(0.42, 0.38, 0.06, 12), mat(0xf4f0e8), 0, 0.03, 0);
-    const loaf = mesh(new THREE.CapsuleGeometry(0.18, 0.32, 3, 8), mat(0xd68a3c), 0, 0.22, 0);
-    loaf.rotation.z = Math.PI / 2;
-    const loaf2 = mesh(new THREE.SphereGeometry(0.17, 8, 6), mat(0xe0a050), 0.12, 0.2, 0.18);
-    g.add(plate, loaf, loaf2);
-    g.position.set(x, 0, bz);
-    scene.add(g);
-    breadMeshes[i] = g;
-  });
-}
+const { ovenWindowMat, ovenRing, breadMeshes, roombaMeshes, oilTex } = buildBakeryScene(scene);
+const oilObjs = new Map();
+const barrelObjs = new Map();
 const JOB_ICONS = { baker: '🥖', rider: '🛵', manager: '📢', cashier: '🍪', firefighter: '🧯' };
-const JOB_MAX_CD = { dive: C.CD.dive, fart: C.CD.fart, stampede: C.CD.stampede };
+
 // 大厅预览小猪（让大厅左侧的 3D 烘焙店活起来！）
 const previewPigs = [];
 function initPreviewPigs() {
   for (let i = 0; i < 6; i++) {
     const p = makePig();
     const ang = (i / 6) * Math.PI * 2;
-    p.homeX = Math.cos(ang) * 5.2 - 3; p.homeZ = Math.sin(ang) * 4.2 + 1;
+    p.homeX = Math.cos(ang) * 4.5 - 2.2; p.homeZ = Math.sin(ang) * 3.8 + 1.2;
     p.phase = i * 1.3; p.group.position.set(p.homeX, 0, p.homeZ);
     scene.add(p.group);
     previewPigs.push(p);
   }
 }
 initPreviewPigs();
-let ovenWindowMat = null, ovenWindow = null, ovenRing = null, oilTex = null;
-const breadMeshes = [];
-const roombaMeshes = [];
-const oilObjs = new Map();
-const barrelObjs = new Map();
-buildMap();
 
 function makeOilObj(x, z, r) {
   const g = new THREE.Group();
@@ -241,7 +84,7 @@ function makeOilObj(x, z, r) {
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2, d = i === 0 ? 0 : r * 0.45;
     const cone = new THREE.Mesh(
-      new THREE.ConeGeometry(0.28 + (i % 2) * 0.1, 0.9 + (i % 3) * 0.25, 6),
+      new THREE.ConeGeometry(0.28 + (i % 2) * 0.1, 0.9 + (i % 3) * 0.25, 8),
       new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff6a1a : 0xffc83d, transparent: true, opacity: 0.9 })
     );
     cone.position.set(Math.cos(a) * d, 0.45, Math.sin(a) * d);
@@ -256,102 +99,12 @@ function makeOilObj(x, z, r) {
 
 function makeBarrelObj(x, z) {
   const g = new THREE.Group();
-  // 亮黄色食用油桶（带红盖子和油滴腰带）
-  g.add(mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.88, 12), mat(0xf4b938), 0, 0.44, 0));
-  g.add(mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.12, 12), mat(0xc97b18), 0, 0.44, 0, false));
-  g.add(mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.14, 8), mat(0xd63031), 0, 0.94, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.88, 16), mat(0xf4b938), 0, 0.44, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.12, 16), mat(0xc97b18), 0, 0.44, 0, false));
+  g.add(mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.14, 12), mat(0xd63031), 0, 0.94, 0));
   g.position.set(x, 0, z);
   scene.add(g);
   return g;
-}
-
-// ================= 角色模型 =================
-function makePig({ roast = false } = {}) {
-  const g = new THREE.Group();
-  const m = new THREE.Group(); g.add(m);
-  const skin = mat(roast ? 0xc47a2c : 0xf4a6b8), snoutM = mat(roast ? 0xa85f1f : 0xe8899f), dark = mat(0x1a1a1a);
-  const body = mesh(new THREE.SphereGeometry(0.55, 10, 8), skin, 0, 0.55, 0); body.scale.set(1, 0.85, 1.2); m.add(body);
-  m.add(mesh(new THREE.SphereGeometry(0.38, 10, 8), skin, 0, 0.78, 0.6));
-  const snout = mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.14, 10), snoutM, 0, 0.72, 0.95); snout.rotation.x = Math.PI / 2; m.add(snout);
-  m.add(mesh(new THREE.SphereGeometry(0.03, 5, 4), dark, -0.05, 0.73, 1.02, false));
-  m.add(mesh(new THREE.SphereGeometry(0.03, 5, 4), dark, 0.05, 0.73, 1.02, false));
-  if (!roast) {
-    m.add(mesh(new THREE.SphereGeometry(0.05, 6, 5), dark, -0.15, 0.88, 0.9, false));
-    m.add(mesh(new THREE.SphereGeometry(0.05, 6, 5), dark, 0.15, 0.88, 0.9, false));
-  } else {
-    // 闭眼 + 苹果
-    m.add(mesh(new THREE.BoxGeometry(0.1, 0.02, 0.02), dark, -0.15, 0.88, 0.93, false));
-    m.add(mesh(new THREE.BoxGeometry(0.1, 0.02, 0.02), dark, 0.15, 0.88, 0.93, false));
-    m.add(mesh(new THREE.SphereGeometry(0.15, 8, 6), mat(0xd62828), 0, 0.68, 1.12));
-    m.add(mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.1, 4), mat(0x5a3a1a), 0, 0.85, 1.12, false));
-  }
-  for (const s of [-1, 1]) {
-    const ear = mesh(new THREE.ConeGeometry(0.1, 0.2, 4), skin, s * 0.24, 1.05, 0.5); ear.rotation.z = -s * 0.4; m.add(ear);
-  }
-  const legs = [];
-  for (const [lx, lz] of [[-0.28, 0.38], [0.28, 0.38], [-0.28, -0.38], [0.28, -0.38]]) {
-    const pivot = new THREE.Group(); pivot.position.set(lx, 0.3, lz);
-    pivot.add(mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.3, 6), skin, 0, -0.15, 0));
-    m.add(pivot); legs.push(pivot);
-  }
-  const tail = mesh(new THREE.TorusGeometry(0.07, 0.025, 5, 10), skin, 0, 0.62, -0.68); tail.rotation.y = Math.PI / 2; m.add(tail);
-  // 烧焦小斗篷
-  const cape = mesh(new THREE.BoxGeometry(0.78, 0.04, 0.75), mat(0x2a2326), 0, 0.98, -0.25); cape.rotation.x = -0.15; m.add(cape);
-  m.add(mesh(new THREE.BoxGeometry(0.6, 0.045, 0.55), mat(0x6e1a2a), 0, 0.985, -0.22, false));
-  // 太阳六边形红宝石
-  const gem = mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 6), mat(0xd7263d, { emissive: 0x8a0f1f, emissiveIntensity: 0.6 }), 0, 0.42, 0.7, false);
-  gem.rotation.x = Math.PI / 2; m.add(gem);
-  // 魔女帽 + 小火苗
-  const hat = new THREE.Group(); hat.position.set(0, 1.12, 0.52); hat.rotation.x = -0.18;
-  hat.add(mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.04, 12), mat(0x161216), 0, 0, 0));
-  hat.add(mesh(new THREE.CylinderGeometry(0.26, 0.27, 0.08, 12), mat(0x7a1a2a), 0, 0.06, 0));
-  const cone = mesh(new THREE.ConeGeometry(0.26, 0.62, 10), mat(0x161216), 0, 0.35, 0); cone.rotation.x = -0.15; hat.add(cone);
-  const flame = new THREE.Group(); flame.position.set(0, 0.72, -0.06);
-  flame.add(new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.22, 6), new THREE.MeshBasicMaterial({ color: 0xff7a1a })));
-  const inner = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.13, 6), new THREE.MeshBasicMaterial({ color: 0xffe066 })); inner.position.y = -0.02; flame.add(inner);
-  hat.add(flame);
-  m.add(hat);
-  return { group: g, model: m, legs, flame, kind: 'pig' };
-}
-
-const SKIN = 0xffd9b3;
-function makeChef(job, name, isMe) {
-  const g = new THREE.Group();
-  const m = new THREE.Group(); g.add(m);
-  const color = (C.JOBS[job] || C.JOBS.baker).color;
-  m.add(mesh(new THREE.CapsuleGeometry(0.33, 0.5, 4, 10), mat(color), 0, 0.72, 0));
-  m.add(mesh(new THREE.BoxGeometry(0.5, 0.45, 0.05), mat(0xffffff), 0, 0.7, 0.32)); // 围裙
-  m.add(mesh(new THREE.SphereGeometry(0.3, 10, 8), mat(SKIN), 0, 1.42, 0));
-  m.add(mesh(new THREE.SphereGeometry(0.04, 5, 4), mat(0x1a1a1a), -0.1, 1.46, 0.27, false));
-  m.add(mesh(new THREE.SphereGeometry(0.04, 5, 4), mat(0x1a1a1a), 0.1, 1.46, 0.27, false));
-  const arms = [];
-  for (const s of [-1, 1]) {
-    const pivot = new THREE.Group(); pivot.position.set(s * 0.42, 1.05, 0);
-    pivot.add(mesh(new THREE.CapsuleGeometry(0.09, 0.38, 3, 6), mat(color), 0, -0.25, 0));
-    pivot.add(mesh(new THREE.SphereGeometry(0.1, 6, 5), mat(SKIN), 0, -0.52, 0));
-    m.add(pivot); arms.push(pivot);
-  }
-  const hat = new THREE.Group(); hat.position.y = 1.62; m.add(hat);
-  if (job === 'baker') {
-    hat.add(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.25, 10), mat(0xffffff), 0, 0.1, 0));
-    const top = mesh(new THREE.SphereGeometry(0.3, 10, 8), mat(0xffffff), 0, 0.32, 0); top.scale.y = 0.7; hat.add(top);
-  } else if (job === 'rider') {
-    hat.add(mesh(new THREE.SphereGeometry(0.34, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xffc312), 0, -0.12, 0));
-    hat.add(mesh(new THREE.BoxGeometry(0.4, 0.06, 0.15), mat(0x222222), 0, -0.05, 0.3));
-  } else if (job === 'manager') {
-    hat.add(mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 12), mat(0x2d3436), 0, -0.05, 0));
-    hat.add(mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.3, 10), mat(0x2d3436), 0, 0.12, 0));
-    hat.add(mesh(new THREE.CylinderGeometry(0.245, 0.245, 0.06, 10), mat(0xc9a24a), 0, 0.0, 0));
-  } else if (job === 'cashier') {
-    hat.add(mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.08, 12), mat(0xfd79a8), 0, -0.08, 0));
-    const visor = mesh(new THREE.BoxGeometry(0.4, 0.04, 0.25), mat(0xfd79a8), 0, -0.1, 0.32); hat.add(visor);
-  } else {
-    hat.add(mesh(new THREE.SphereGeometry(0.34, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xd63031), 0, -0.12, 0));
-    hat.add(mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 12), mat(0xd63031), 0, -0.12, 0));
-  }
-  const tag = textSprite(name || '观众', { size: 40, color: isMe ? '#ffd27a' : '#ffffff', scale: 1 });
-  tag.position.y = 2.45; g.add(tag);
-  return { group: g, model: m, arms, kind: 'chef' };
 }
 
 function createEnt(id, kind) {
@@ -959,8 +712,8 @@ function frame() {
     }
     for (const [id, b] of barrelObjs) if (!seen.has(id)) { scene.remove(b); barrelObjs.delete(id); }
   }
-  ovenWindowMat.emissiveIntensity = roasting ? 1.2 + Math.sin(time * 12) * 0.4 : 0.15;
-  ovenLight.intensity = roasting ? 25 + Math.sin(time * 10) * 8 : 0;
+  ovenWindowMat.emissiveIntensity = roasting ? 1.6 + Math.sin(time * 12) * 0.45 : 0.85 + Math.sin(time * 6) * 0.15;
+  ovenLight.intensity = roasting ? 28 + Math.sin(time * 10) * 8 : 11 + Math.sin(time * 5) * 2.5;
   ovenRing.material.opacity = roasting ? 0.6 + Math.sin(time * 8) * 0.3 : 0.3;
   if (roasting && Math.random() < 0.3) spawnPuff(C.MAP.oven.x + 1, C.MAP.oven.h + 1.8, C.MAP.oven.z - 0.5, { color: 0x555555, size: 1.2, vy: 1.5, life: 2 });
   if (roastFocus && Math.random() < 0.2) spawnPuff(roastFocus.pos.x, 2.4, roastFocus.pos.z + 0.4, { color: 0xaaaaaa, size: 0.6, vy: 1, life: 1.5, opacity: 0.5 });
@@ -983,9 +736,9 @@ function frame() {
   let offset;
   if (roastFocus) { camTarget.lerp(roastFocus.pos, 1 - Math.exp(-dt * 3)); offset = tmp.set(0, 4.5, 6.5); }
   else if (phase === 'lobby') {
-    // 大厅把烘焙店和烤箱偏左展示，给右侧排班板留出舒适空间
-    camTarget.lerp(tmp.set(3.5, 0.5, 0.5), 1 - Math.exp(-dt * 3));
-    offset = new THREE.Vector3(Math.sin(time * 0.15) * 2.5 - 2, 13.5, 15.5);
+    // 大厅近景温暖视角：贴近红砖拱门烤炉和散步小猪
+    camTarget.lerp(tmp.set(2.4, 0.8, -0.6), 1 - Math.exp(-dt * 3));
+    offset = new THREE.Vector3(Math.sin(time * 0.18) * 2.0 - 1.8, 9.2, 12.2);
   }
   else if (camMode === 'overview' || !me) { camTarget.lerp(tmp.set(0, 0, 0), 1 - Math.exp(-dt * 3)); offset = new THREE.Vector3(0, 30, 24); }
   else { camTarget.lerp(me.group.position, 1 - Math.exp(-dt * 6)); offset = tmp.set(0, 14, 11.5); }
