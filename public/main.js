@@ -1,6 +1,7 @@
 // 烤乳猪之夜 —— 浏览器客户端
 import * as THREE from 'three';
 import * as C from './shared.js';
+import * as SFX from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -151,6 +152,24 @@ function buildMap() {
   const ring = new THREE.Mesh(new THREE.RingGeometry(z.r - 0.15, z.r, 40), new THREE.MeshBasicMaterial({ color: 0xff8a3c, transparent: true, opacity: 0.35 }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(z.x, 0.02, z.z); scene.add(ring);
   ovenRing = ring;
+  // 油污打滑区
+  for (const o of M.oils) {
+    const puddle = new THREE.Mesh(new THREE.CircleGeometry(o.r, 20), new THREE.MeshStandardMaterial({ color: 0x3a2a18, roughness: 0.12, metalness: 0.45, transparent: true, opacity: 0.78 }));
+    puddle.rotation.x = -Math.PI / 2; puddle.position.set(o.x, 0.015, o.z); scene.add(puddle);
+    const sheen = new THREE.Mesh(new THREE.CircleGeometry(o.r * 0.45, 12), new THREE.MeshBasicMaterial({ color: 0xd4a850, transparent: true, opacity: 0.28 }));
+    sheen.rotation.x = -Math.PI / 2; sheen.position.set(o.x - o.r * 0.2, 0.02, o.z - o.r * 0.15); scene.add(sheen);
+  }
+  // 扫地机器人（低阶魔导傀儡）
+  for (const r of M.roombas) {
+    const rg = new THREE.Group();
+    rg.add(mesh(new THREE.CylinderGeometry(0.62, 0.64, 0.18, 16), mat(0x2a2433), 0, 0.09, 0));
+    rg.add(mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.04, 16), mat(0x523c66), 0, 0.19, 0, false));
+    rg.add(mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 6), mat(0x7dff9a, { emissive: 0x44cc77, emissiveIntensity: 0.8 }), 0, 0.21, 0, false));
+    rg.add(mesh(new THREE.BoxGeometry(0.32, 0.08, 0.12), mat(0xff6b8b, { emissive: 0xff3d6a, emissiveIntensity: 0.5 }), 0, 0.11, 0.58, false));
+    rg.position.set(r.x, 0, r.z);
+    scene.add(rg);
+    roombaMeshes.push(rg);
+  }
   // 可吃的面包
   M.bread.forEach(([x, bz], i) => {
     const g = new THREE.Group();
@@ -166,6 +185,7 @@ function buildMap() {
 }
 let ovenWindowMat = null, ovenWindow = null, ovenRing = null;
 const breadMeshes = [];
+const roombaMeshes = [];
 buildMap();
 
 // ================= 角色模型 =================
@@ -426,18 +446,20 @@ function showOnly(which) {
 function onFx(m) {
   const y = 1.5;
   switch (m.k) {
-    case 'poof': burst(m.x, 0.6, m.z, 0xfffaf0, 30, 4, 1.6); floatText('噗！', m.x, 2.2, m.z, '#ffffff'); break;
-    case 'caught': floatText('抓到了！', m.x, 2.6, m.z, '#ffd27a'); banner(`🐷 ${m.name} 抓到了猪猪！`, 2); break;
-    case 'escape': burst(m.x, 1.2, m.z, 0xffb3c6, 16, 3); floatText('挣脱了！', m.x, 2.6, m.z, '#ffb3c6'); banner('猪猪挣脱了！', 1.5); break;
-    case 'oven': banner('🔥 猪猪被塞进烤箱！快顶住门！', 2.2); break;
-    case 'burst': burst(m.x, 1.2, m.z, 0xff7a1a, 40, 6, 1.4); banner('💥 烤箱门被撞开了！', 2); break;
-    case 'bonk': floatText('砰！', m.x, y + 1, m.z, '#ff8fab'); burst(m.x, 1, m.z, 0xffffff, 8, 2, 0.6); break;
-    case 'spark': floatText('✨ 冒火星！', m.x, 2.5, m.z, '#ffd27a'); burst(m.x, 1, m.z, 0xff8a3c, 26, 4.5, 0.9); break;
-    case 'oink': floatText('哼！', m.x, 2.1, m.z, '#cfe8ff'); break;
-    case 'box': floatText('📦 罩住了！', m.x, 2.4, m.z, '#ffd27a'); burst(m.x, 1, m.z, 0xffc312, 12, 3, 0.7); break;
-    case 'megaphone': spawnWave(m.x, m.z, 10.5, 0xffd27a); floatText('📢 全体立正！', m.x, 2.8, m.z, '#ffd27a'); banner('📢 店长：全体立正！', 2); break;
-    case 'cookie': floatText('🍪 撒小饼干！', m.x, 2.0, m.z, '#ffd27a'); burst(m.x, 0.5, m.z, 0xd68a3c, 16, 3, 0.6); break;
+    case 'poof': SFX.play('poof'); burst(m.x, 0.6, m.z, 0xfffaf0, 30, 4, 1.6); floatText('噗！', m.x, 2.2, m.z, '#ffffff'); break;
+    case 'caught': SFX.play('caught'); floatText('抓到了！', m.x, 2.6, m.z, '#ffd27a'); banner(`🐷 ${m.name} 抓到了猪猪！`, 2); break;
+    case 'escape': SFX.play('escape'); burst(m.x, 1.2, m.z, 0xffb3c6, 16, 3); floatText('挣脱了！', m.x, 2.6, m.z, '#ffb3c6'); banner('猪猪挣脱了！', 1.5); break;
+    case 'oven': SFX.play('oven'); banner('🔥 猪猪被塞进烤箱！快顶住门！', 2.2); break;
+    case 'burst': SFX.play('burst'); burst(m.x, 1.2, m.z, 0xff7a1a, 40, 6, 1.4); banner('💥 烤箱门被撞开了！', 2); break;
+    case 'bonk': SFX.play('bonk'); floatText('砰！', m.x, y + 1, m.z, '#ff8fab'); burst(m.x, 1, m.z, 0xffffff, 8, 2, 0.6); break;
+    case 'fart': SFX.play('fart'); break;
+    case 'spark': SFX.play('spark'); floatText('✨ 冒火星！', m.x, 2.5, m.z, '#ffd27a'); burst(m.x, 1, m.z, 0xff8a3c, 26, 4.5, 0.9); break;
+    case 'oink': SFX.play('oink'); floatText('哼！', m.x, 2.1, m.z, '#cfe8ff'); break;
+    case 'box': SFX.play('box'); floatText('📦 罩住了！', m.x, 2.4, m.z, '#ffd27a'); burst(m.x, 1, m.z, 0xffc312, 12, 3, 0.7); break;
+    case 'megaphone': SFX.play('megaphone'); spawnWave(m.x, m.z, 10.5, 0xffd27a); floatText('📢 全体立正！', m.x, 2.8, m.z, '#ffd27a'); banner('📢 店长：全体立正！', 2); break;
+    case 'cookie': SFX.play('cookie'); floatText('🍪 撒小饼干！', m.x, 2.0, m.z, '#ffd27a'); burst(m.x, 0.5, m.z, 0xd68a3c, 16, 3, 0.6); break;
     case 'spray': {
+      SFX.play('spray');
       const fx = m.fx || 0, fz = m.fz || 1;
       for (let i = 0; i < 34; i++) {
         const spread = (Math.random() - 0.5) * 0.9;
@@ -449,10 +471,12 @@ function onFx(m) {
       floatText('🧯 滋——', m.x, 2.2, m.z, '#cfe8ff');
       break;
     }
-    case 'truefire': floatText('🔥 灭不掉！', m.x, 2.7, m.z, '#ff8a3c'); burst(m.x, 1.4, m.z, 0xff5a1a, 28, 5, 1.0); break;
-    case 'wet': floatText('💧 灭了！', m.x, 2.1, m.z, '#9ad8ff'); break;
-    case 'stampede': banner('🐷 猪群暴走！快躲开！', 2); break;
-    case 'eat': floatText('啊呜', m.x, 1.8, m.z, '#ffd27a'); break;
+    case 'truefire': SFX.play('spark'); floatText('🔥 灭不掉！', m.x, 2.7, m.z, '#ff8a3c'); burst(m.x, 1.4, m.z, 0xff5a1a, 28, 5, 1.0); break;
+    case 'wet': SFX.play('wet'); floatText('💧 灭了！', m.x, 2.1, m.z, '#9ad8ff'); break;
+    case 'stampede': SFX.play('stampede'); banner('🐷 猪群暴走！快躲开！', 2); break;
+    case 'eat': SFX.play('eat'); floatText('啊呜', m.x, 1.8, m.z, '#ffd27a'); break;
+    case 'slip': SFX.play('slip'); floatText('💦 打滑！', m.x, 2.0, m.z, '#ffd27a'); break;
+    case 'roomba': SFX.play('roomba'); floatText('🤖 魔导傀儡！', m.x, 2.1, m.z, '#7dff9a'); burst(m.x, 0.6, m.z, 0x7dff9a, 10, 2.5, 0.6); break;
   }
 }
 
@@ -528,6 +552,7 @@ function setupHud() {
 function showResult(m) {
   showOnly('result');
   const chefsWin = m.winner === 'chefs';
+  SFX.play(chefsWin ? 'ding' : 'pigwin');
   $('resultTitle').textContent = chefsWin ? '🍖 烤乳猪出炉啦！' : '🐷 猪猪胜利！';
   $('resultReason').textContent = m.reason;
   let html = '';
@@ -585,6 +610,8 @@ $('btnAsPig').onclick = () => send({ t: 'role', role: 'pig' });
 $('btnAsChef').onclick = () => send({ t: 'role', role: 'chef' });
 $('btnBotMinus').onclick = () => send({ t: 'bots', count: Math.max(0, aiChefs - 1) });
 $('btnBotPlus').onclick = () => send({ t: 'bots', count: Math.min(6, aiChefs + 1) });
+$('btnMute').textContent = SFX.isMuted() ? '🔇' : '🔊';
+$('btnMute').onclick = () => { $('btnMute').textContent = SFX.toggleMute() ? '🔇' : '🔊'; };
 $('btnCopy').onclick = () => {
   navigator.clipboard?.writeText($('inviteLink').textContent);
   $('btnCopy').textContent = '已复制';
@@ -795,6 +822,14 @@ function frame() {
 
   // 烤箱
   const roasting = !!(lastSnap && lastSnap.ov && phase === 'play');
+  if (lastSnap && lastSnap.rm) {
+    lastSnap.rm.forEach(([x, z, ry], i) => {
+      const rm = roombaMeshes[i]; if (!rm) return;
+      rm.position.x += (x - rm.position.x) * k;
+      rm.position.z += (z - rm.position.z) * k;
+      rm.rotation.y = lerpAngle(rm.rotation.y, ry, k);
+    });
+  }
   ovenWindowMat.emissiveIntensity = roasting ? 1.2 + Math.sin(time * 12) * 0.4 : 0.15;
   ovenLight.intensity = roasting ? 25 + Math.sin(time * 10) * 8 : 0;
   ovenRing.material.opacity = roasting ? 0.6 + Math.sin(time * 8) * 0.3 : 0.3;

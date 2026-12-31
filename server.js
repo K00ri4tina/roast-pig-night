@@ -62,6 +62,7 @@ class Room {
     this.breadRespawn = [];
     this.breadEaten = 0;
     this.baits = [];
+    this.roombas = [];
     this.oven = null;
     this.timeLeft = 0;
     this.phaseT = 0;
@@ -124,7 +125,7 @@ class Room {
       id: rid(), kind, pid: null, ai: null,
       x, y: 0, z, vx: 0, vy: 0, vz: 0, ry: rand(0, Math.PI * 2), onGround: true,
       stun: 0, dash: null, anim: 0, animUntil: 0, animLock: 0, smoke: 0, mark: 0,
-      trapped: 0, slow: 0, wet: 0, bonkCd: 0,
+      trapped: 0, slow: 0, wet: 0, slip: 0, slipCd: 0, bonkCd: 0,
       carriedBy: null, carrying: null, inOven: false, thrown: 0, thrownAt: 0, lastThrower: null,
       grabImmune: 0, struggle: 0, cd: {},
     };
@@ -189,6 +190,7 @@ class Room {
   startRound() {
     if (this.phase !== 'lobby') return;
     this.chefs.clear(); this.pigs.clear(); this.botChefs = []; this.baits = []; this.oven = null; this.stampedeUntil = 0;
+    this.roombas = C.MAP.roombas.map((r) => ({ x: r.x, z: r.z, vx: r.vx, vz: r.vz, ry: Math.atan2(r.vx, r.vz) }));
     this.realBotStats = newStats();
     this.breadRespawn = new Array(C.MAP.bread.length).fill(0);
     this.breadEaten = 0;
@@ -301,6 +303,7 @@ class Room {
         const l = Math.hypot(dx, dz) || 1;
         e.dash = { t: 0.65, vx: dx / l * 11.5, vz: dz / l * 11.5, type: 'fart', hit: new Set() };
         e.smoke = now + 3; e.cd.fart = now + C.CD.fart; e.anim = 0;
+        this.broadcast({ t: 'fx', k: 'fart', x: e.x, z: e.z });
       } else if (a === 'eat') {
         let best = -1, bd = 1.7 * 1.7;
         for (const id of this.activeBread()) {
@@ -536,7 +539,8 @@ class Room {
   }
 
   accel(e, tx, tz, dt) {
-    const k = Math.min(1, (e.stun > 0 ? 2.5 : C.ACCEL) * dt);
+    const rate = e.slip > this.time ? 1.1 : (e.stun > 0 ? 2.5 : C.ACCEL);
+    const k = Math.min(1, rate * dt);
     e.vx += (tx - e.vx) * k; e.vz += (tz - e.vz) * k;
   }
 
@@ -910,7 +914,66 @@ class Room {
       real.thrown = 0; real.stun = 0.4; real.vx *= 0.3; real.vz *= 0.3;
     }
 
+    if (this.phase === 'play') {
+      this.stepRoombas(dt);
+      this.stepOils();
+    }
+
     if (this.oven) this.updateOven(dt);
+  }
+
+  stepRoombas(dt) {
+    const now = this.time, R = 0.62;
+    for (const rm of this.roombas) {
+      rm.x += rm.vx * dt; rm.z += rm.vz * dt;
+      for (const b of C.SOLIDS) {
+        const cx = clamp(rm.x, b.x - b.hx, b.x + b.hx), cz = clamp(rm.z, b.z - b.hz, b.z + b.hz);
+        const dx = rm.x - cx, dz = rm.z - cz, d2 = dx * dx + dz * dz;
+        if (d2 >= R * R) continue;
+        if (d2 > 1e-8) {
+          const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
+          rm.x += nx * (R - d); rm.z += nz * (R - d);
+          const vn = rm.vx * nx + rm.vz * nz;
+          if (vn < 0) { rm.vx -= 2 * vn * nx; rm.vz -= 2 * vn * nz; }
+        }
+      }
+      rm.ry = Math.atan2(rm.vx, rm.vz);
+      const bump = (e) => {
+        if (e.carriedBy || e.inOven || e.bonkCd > now || e.y > 0.7) return;
+        const dx = e.x - rm.x, dz = e.z - rm.z, d = Math.hypot(dx, dz);
+        if (d < R + (e.kind === 'pig' ? C.PIG_R : C.CHEF_R)) {
+          const nx = d > 0.01 ? dx / d : Math.sin(rm.ry), nz = d > 0.01 ? dz / d : Math.cos(rm.ry);
+          e.vx = nx * 8.5; e.vz = nz * 8.5; e.vy = 4.2; e.stun = 0.7; e.bonkCd = now + 1.8; e.dash = null;
+          if (e.carrying) {
+            const pg = this.pigs.get(e.carrying);
+            if (pg) { pg.struggle += 22; if (pg.struggle >= 100) this.escape(pg); }
+          }
+          this.broadcast({ t: 'fx', k: 'roomba', x: e.x, z: e.z });
+        }
+      };
+      for (const c of this.chefs.values()) bump(c);
+      for (const pg of this.pigs.values()) bump(pg);
+    }
+  }
+
+  stepOils() {
+    const now = this.time;
+    const check = (e) => {
+      if (e.carriedBy || e.inOven || e.y > 0.25 || e.slipCd > now) return;
+      const spd = Math.hypot(e.vx, e.vz);
+      if (spd < 1.8) return;
+      for (const o of C.MAP.oils) {
+        if ((e.x - o.x) ** 2 + (e.z - o.z) ** 2 < o.r * o.r) {
+          e.slip = now + 0.85; e.slipCd = now + 2.2;
+          const nx = e.vx / spd, nz = e.vz / spd;
+          e.vx = nx * Math.max(spd * 1.45, 7.2); e.vz = nz * Math.max(spd * 1.45, 7.2);
+          this.broadcast({ t: 'fx', k: 'slip', x: e.x, z: e.z });
+          break;
+        }
+      }
+    };
+    for (const c of this.chefs.values()) check(c);
+    for (const pg of this.pigs.values()) check(pg);
   }
 
   updateOven(dt) {
@@ -945,6 +1008,7 @@ class Room {
       ov: this.oven ? [r2(this.oven.progress / C.ROAST_TIME), r2(this.oven.door / 100), this.oven.holders] : null,
       sg: real && real.carriedBy ? r2(real.struggle / 100) : -1,
       st: now < this.stampedeUntil ? 1 : 0,
+      rm: this.roombas.map((r) => [r2(r.x), r2(r.z), r2(r.ry)]),
     });
     const pp = this.pigPlayer;
     if (pp && real) {
