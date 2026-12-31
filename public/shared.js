@@ -38,7 +38,7 @@ export const JOBS = {
   rider:       { name: '外卖骑士', color: 0x2e86de, skill: '外卖箱罩猪', cd: 8,  desc: '电动车高速冲刺，撞到猪会用外卖箱把它定身 3 秒，方便抓捕' },
   manager:     { name: '店长',     color: 0x6c5ce7, skill: '全体立正！', cd: 12, desc: '大喇叭让周围假猪齐刷刷直立敬礼 3.5 秒，还在动的就是真猪' },
   cashier:     { name: '收银员',   color: 0xfd79a8, skill: '撒小饼干',   cd: 10, desc: '扔出饼干把周围假猪吸过来围观，不来吃的猪很可疑' },
-  firefighter: { name: '消防员',   color: 0xe17055, skill: '高压灭火器', cd: 7,  desc: '吹飞暴走猪群并减速；会浇灭假猪帽尖火苗，真猪真火灭不掉会炸火花' },
+  firefighter: { name: '消防员',   color: 0xe17055, skill: '高压灭火器', cd: 7,  desc: '吹飞暴走猪群、扑灭着火油污；浇灭假猪帽尖火苗，真猪真火灭不掉' },
 };
 
 export const MAP = {
@@ -62,13 +62,12 @@ export const MAP = {
   oven: { x: 0, z: -1.5, hx: 1.8, hz: 1.3, h: 2.8, type: 'oven' },
   ovenZone: { x: 0, z: 1.3, r: 2.6 },
   oils: [
-    { x: -5.2, z: 2.6, r: 1.55 },
-    { x: 5.5, z: -2.6, r: 1.55 },
-    { x: 0, z: -7.6, r: 1.65 },
+    { x: -5.2, z: 2.6, r: 1.65 },
+    { x: 5.5, z: -2.6, r: 1.65 },
+    { x: 0, z: -7.6, r: 1.75 },
   ],
   roombas: [
-    { x: -12, z: 1, vx: 3.4, vz: 2.4 },
-    { x: 12, z: -1, vx: -3.2, vz: 2.6 },
+    { x: -12, z: 1, vx: 3.2, vz: 2.2 },
   ],
   bread: [
     [-17, -12], [-10, -12], [0, -12], [10, -12], [17, -12],

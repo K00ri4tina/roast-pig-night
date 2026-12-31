@@ -63,6 +63,7 @@ class Room {
     this.breadEaten = 0;
     this.baits = [];
     this.roombas = [];
+    this.oilFire = [];
     this.oven = null;
     this.timeLeft = 0;
     this.phaseT = 0;
@@ -191,6 +192,7 @@ class Room {
     if (this.phase !== 'lobby') return;
     this.chefs.clear(); this.pigs.clear(); this.botChefs = []; this.baits = []; this.oven = null; this.stampedeUntil = 0;
     this.roombas = C.MAP.roombas.map((r) => ({ x: r.x, z: r.z, vx: r.vx, vz: r.vz, ry: Math.atan2(r.vx, r.vz) }));
+    this.oilFire = new Array(C.MAP.oils.length).fill(0);
     this.realBotStats = newStats();
     this.breadRespawn = new Array(C.MAP.bread.length).fill(0);
     this.breadEaten = 0;
@@ -389,8 +391,17 @@ class Room {
         }
       }
     } else if (job === 'firefighter') {
-      // 高压灭火器：吹飞暴走猪群 + 浇灭假猪火苗（真猪真火灭不掉会炸火花！）+ 减速
+      // 高压灭火器：吹飞暴走猪群 + 浇灭假猪火苗 + 扑灭燃烧油污！
       this.broadcast({ t: 'fx', k: 'spray', x: e.x + fx * 2.5, z: e.z + fz * 2.5, fx, fz });
+      for (let i = 0; i < C.MAP.oils.length; i++) {
+        if (!(this.oilFire[i] > now)) continue;
+        const o = C.MAP.oils[i];
+        const dx = o.x - e.x, dz = o.z - e.z, d = Math.hypot(dx, dz);
+        if (d < 8.2 && (d < 2.2 || (dx * fx + dz * fz) / d > 0.2)) {
+          this.oilFire[i] = 0;
+          this.broadcast({ t: 'fx', k: 'extinguish', x: o.x, z: o.z });
+        }
+      }
       for (const pg of this.pigs.values()) {
         if (pg.carriedBy || pg.inOven) continue;
         const dx = pg.x - e.x, dz = pg.z - e.z, d = Math.hypot(dx, dz);
@@ -958,18 +969,42 @@ class Room {
 
   stepOils() {
     const now = this.time;
+    // 冒烟或正在火屁冲撞的猪经过油污会点燃它！
+    for (const pg of this.pigs.values()) {
+      if (pg.carriedBy || pg.inOven) continue;
+      const fiery = pg.smoke > now || (pg.dash && pg.dash.type === 'fart');
+      if (!fiery) continue;
+      for (let i = 0; i < C.MAP.oils.length; i++) {
+        const o = C.MAP.oils[i];
+        if ((pg.x - o.x) ** 2 + (pg.z - o.z) ** 2 < (o.r + 0.55) ** 2) {
+          if (!(this.oilFire[i] > now)) this.broadcast({ t: 'fx', k: 'ignite', x: o.x, z: o.z });
+          this.oilFire[i] = now + 14;
+        }
+      }
+    }
     const check = (e) => {
-      if (e.carriedBy || e.inOven || e.y > 0.25 || e.slipCd > now) return;
-      const spd = Math.hypot(e.vx, e.vz);
-      if (spd < 1.8) return;
-      for (const o of C.MAP.oils) {
-        if ((e.x - o.x) ** 2 + (e.z - o.z) ** 2 < o.r * o.r) {
-          e.slip = now + 0.85; e.slipCd = now + 2.2;
-          const nx = e.vx / spd, nz = e.vz / spd;
-          e.vx = nx * Math.max(spd * 1.45, 7.2); e.vz = nz * Math.max(spd * 1.45, 7.2);
-          this.broadcast({ t: 'fx', k: 'slip', x: e.x, z: e.z });
+      if (e.carriedBy || e.inOven || e.y > 0.25) return;
+      for (let i = 0; i < C.MAP.oils.length; i++) {
+        const o = C.MAP.oils[i];
+        if ((e.x - o.x) ** 2 + (e.z - o.z) ** 2 >= o.r * o.r) continue;
+        // 燃烧中的油污：烫飞观众！
+        if (this.oilFire[i] > now) {
+          if (e.kind === 'chef' && !(e.bonkCd > now)) {
+            const dx = e.x - o.x, dz = e.z - o.z, d = Math.hypot(dx, dz) || 1;
+            e.vx = dx / d * 8.5; e.vz = dz / d * 8.5; e.vy = 4.6; e.stun = 0.75; e.bonkCd = now + 1.5; e.dash = null;
+            this.broadcast({ t: 'fx', k: 'burn', x: e.x, z: e.z });
+          }
           break;
         }
+        // 未点燃的油污：踩上去打滑
+        if (e.slipCd > now) break;
+        const spd = Math.hypot(e.vx, e.vz);
+        if (spd < 1.8) break;
+        e.slip = now + 0.85; e.slipCd = now + 2.2;
+        const nx = e.vx / spd, nz = e.vz / spd;
+        e.vx = nx * Math.max(spd * 1.45, 7.2); e.vz = nz * Math.max(spd * 1.45, 7.2);
+        this.broadcast({ t: 'fx', k: 'slip', x: e.x, z: e.z });
+        break;
       }
     };
     for (const c of this.chefs.values()) check(c);
@@ -1009,6 +1044,7 @@ class Room {
       sg: real && real.carriedBy ? r2(real.struggle / 100) : -1,
       st: now < this.stampedeUntil ? 1 : 0,
       rm: this.roombas.map((r) => [r2(r.x), r2(r.z), r2(r.ry)]),
+      of: this.oilFire.map((t) => (t > now ? 1 : 0)),
     });
     const pp = this.pigPlayer;
     if (pp && real) {

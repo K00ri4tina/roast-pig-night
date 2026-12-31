@@ -152,12 +152,61 @@ function buildMap() {
   const ring = new THREE.Mesh(new THREE.RingGeometry(z.r - 0.15, z.r, 40), new THREE.MeshBasicMaterial({ color: 0xff8a3c, transparent: true, opacity: 0.35 }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(z.x, 0.02, z.z); scene.add(ring);
   ovenRing = ring;
-  // 油污打滑区
+function makeOilTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  // 不规则油渍主体（多层有机融合油滴）
+  const blobs = [
+    [128, 128, 72], [96, 114, 52], [162, 138, 48], [120, 166, 44], [152, 96, 40],
+    [76, 152, 30], [184, 110, 26], [62, 96, 14], [198, 162, 12], [142, 206, 10], [92, 62, 9],
+  ];
+  // 外层金棕色煎炸油边缘
+  ctx.fillStyle = 'rgba(128, 78, 18, 0.72)';
+  for (const [x, y, r] of blobs) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+  // 内层深琥珀粘稠油面
+  const grad = ctx.createRadialGradient(118, 116, 12, 128, 128, 88);
+  grad.addColorStop(0, 'rgba(54, 32, 10, 0.94)');
+  grad.addColorStop(0.65, 'rgba(32, 18, 6, 0.92)');
+  grad.addColorStop(1, 'rgba(84, 48, 12, 0.78)');
+  ctx.fillStyle = grad;
+  for (const [x, y, r] of blobs) { ctx.beginPath(); ctx.arc(x, y, r * 0.86, 0, Math.PI * 2); ctx.fill(); }
+  // 油面高光反光弧
+  ctx.strokeStyle = 'rgba(255, 226, 150, 0.42)'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(118, 120, 42, Math.PI * 1.08, Math.PI * 1.48); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 245, 210, 0.55)'; ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.arc(154, 134, 24, Math.PI * 1.15, Math.PI * 1.55); ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+  // 油污打滑区（可被火屁点燃！）
+  const oilTex = makeOilTexture();
   for (const o of M.oils) {
-    const puddle = new THREE.Mesh(new THREE.CircleGeometry(o.r, 20), new THREE.MeshStandardMaterial({ color: 0x3a2a18, roughness: 0.12, metalness: 0.45, transparent: true, opacity: 0.78 }));
-    puddle.rotation.x = -Math.PI / 2; puddle.position.set(o.x, 0.015, o.z); scene.add(puddle);
-    const sheen = new THREE.Mesh(new THREE.CircleGeometry(o.r * 0.45, 12), new THREE.MeshBasicMaterial({ color: 0xd4a850, transparent: true, opacity: 0.28 }));
-    sheen.rotation.x = -Math.PI / 2; sheen.position.set(o.x - o.r * 0.2, 0.02, o.z - o.r * 0.15); scene.add(sheen);
+    const size = o.r * 2.55;
+    const puddle = new THREE.Mesh(
+      new THREE.PlaneGeometry(size, size),
+      new THREE.MeshStandardMaterial({ map: oilTex, transparent: true, roughness: 0.08, metalness: 0.45, depthWrite: false })
+    );
+    puddle.rotation.x = -Math.PI / 2; puddle.rotation.z = (o.x * 1.3 + o.z) % 6.28;
+    puddle.position.set(o.x, 0.02, o.z);
+    scene.add(puddle);
+    // 油污着火时的 3D 火焰簇
+    const fire = new THREE.Group();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2, d = i === 0 ? 0 : o.r * 0.45;
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.28 + (i % 2) * 0.1, 0.9 + (i % 3) * 0.25, 6),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff6a1a : 0xffc83d, transparent: true, opacity: 0.9 })
+      );
+      cone.position.set(Math.cos(a) * d, 0.45, Math.sin(a) * d);
+      fire.add(cone);
+    }
+    const glow = new THREE.PointLight(0xff6a1a, 8, 6); glow.position.y = 0.8; fire.add(glow);
+    fire.position.set(o.x, 0, o.z);
+    fire.visible = false;
+    scene.add(fire);
+    oilFires.push(fire);
   }
   // 扫地机器人（低阶魔导傀儡）
   for (const r of M.roombas) {
@@ -186,6 +235,7 @@ function buildMap() {
 let ovenWindowMat = null, ovenWindow = null, ovenRing = null;
 const breadMeshes = [];
 const roombaMeshes = [];
+const oilFires = [];
 buildMap();
 
 // ================= 角色模型 =================
@@ -476,7 +526,10 @@ function onFx(m) {
     case 'stampede': SFX.play('stampede'); banner('🐷 猪群暴走！快躲开！', 2); break;
     case 'eat': SFX.play('eat'); floatText('啊呜', m.x, 1.8, m.z, '#ffd27a'); break;
     case 'slip': SFX.play('slip'); floatText('💦 打滑！', m.x, 2.0, m.z, '#ffd27a'); break;
-    case 'roomba': SFX.play('roomba'); floatText('🤖 魔导傀儡！', m.x, 2.1, m.z, '#7dff9a'); burst(m.x, 0.6, m.z, 0x7dff9a, 10, 2.5, 0.6); break;
+    case 'roomba': SFX.play('roomba'); burst(m.x, 0.6, m.z, 0x7dff9a, 10, 2.5, 0.6); break;
+    case 'ignite': SFX.play('ignite'); burst(m.x, 0.5, m.z, 0xff6a1a, 24, 4, 1.0); floatText('🔥 油着火了！', m.x, 2.2, m.z, '#ff9a3c'); break;
+    case 'burn': SFX.play('burn'); burst(m.x, 0.8, m.z, 0xff5a1a, 12, 3, 0.7); floatText('🔥 烫！', m.x, 2.1, m.z, '#ff8a3c'); break;
+    case 'extinguish': SFX.play('extinguish'); burst(m.x, 0.6, m.z, 0xe8f6ff, 26, 3.5, 1.2); floatText('💨 扑灭！', m.x, 2.2, m.z, '#cfe8ff'); break;
   }
 }
 
@@ -533,10 +586,10 @@ function updateCds(cd) {
 
 function setupHud() {
   if (myRole === 'pig') {
-    $('roleTag').textContent = '🐷 你是真猪猪';
+    $('roleTag').textContent = '🐷 真猪猪';
     $('cds').classList.remove('hidden');
     $('chefCds').classList.add('hidden');
-    $('help').innerHTML = '<b>WASD</b> 移动 · <b>空格</b> 跳/被抓进烤箱时狂按挣扎 · <b>Shift</b> 火屁冲撞 · <b>Q</b> 猪群救场(被抓也能放!) · <b>E</b> 吃面包 · <b>1</b>吃 <b>2</b>睡 <b>3</b>滚 <b>4</b>立正';
+    $('help').innerHTML = '<kbd>WASD</kbd> 移动 · <kbd>空格</kbd> 跳/狂按挣扎 · <kbd>Shift</kbd> 火屁冲撞(可点油) · <kbd>Q</kbd> 猪群救场 · <kbd>E</kbd> 吃面包 · <kbd>1</kbd>吃 <kbd>2</kbd>睡 <kbd>3</kbd>滚 <kbd>4</kbd>立正 · <kbd>C</kbd> 镜头';
   } else {
     const r = roster.find((p) => p.id === myId);
     const job = C.JOBS[r?.job] || C.JOBS.baker;
@@ -544,7 +597,7 @@ function setupHud() {
     $('skillName').textContent = job.skill;
     $('cds').classList.add('hidden');
     $('chefCds').classList.remove('hidden');
-    $('help').innerHTML = `<b>WASD</b> 移动 · <b>E</b> 抓猪/扔猪/放烤箱 · <b>Shift</b> 飞扑 · <b>R</b> ${job.skill} · <b>F</b> 标记可疑猪 · <b>1/2/3</b> 表情 · <b>C</b> 切换镜头`;
+    $('help').innerHTML = `<kbd>WASD</kbd> 移动 · <kbd>E</kbd> 抓/扔/进烤箱 · <kbd>Shift</kbd> 飞扑 · <kbd>R</kbd> ${job.skill} · <kbd>F</kbd> 标记 · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 表情 · <kbd>C</kbd> 镜头`;
   }
 }
 
@@ -639,8 +692,10 @@ function renderRoster() {
   $('jobBox').classList.toggle('hidden', !amChef);
   if (amChef) {
     const curJob = me?.job || 'baker';
-    $('jobs').innerHTML = Object.entries(C.JOBS).map(([k, j]) =>
-      `<button data-job="${k}" class="${curJob === k ? 'sel' : ''}"><span>${j.name} · ${j.skill}</span><small>${j.desc}</small></button>`).join('');
+    $('jobs').innerHTML = Object.entries(C.JOBS).map(([k, j]) => {
+      const hex = '#' + j.color.toString(16).padStart(6, '0');
+      return `<button data-job="${k}" class="${curJob === k ? 'sel' : ''}"><div class="job-head"><span><i class="job-dot" style="background:${hex};color:${hex}"></i>${j.name} · ${j.skill}</span><span class="job-cd">${j.cd}s</span></div><small>${j.desc}</small></button>`;
+    }).join('');
     $('jobs').querySelectorAll('button').forEach((b) => { b.onclick = () => send({ t: 'job', job: b.dataset.job }); });
     const cj = C.JOBS[curJob] || C.JOBS.baker;
     $('jobDesc').textContent = `当前职业【${cj.name}】按 R 释放「${cj.skill}」（冷却 ${cj.cd} 秒）：${cj.desc}`;
@@ -828,6 +883,21 @@ function frame() {
       rm.position.x += (x - rm.position.x) * k;
       rm.position.z += (z - rm.position.z) * k;
       rm.rotation.y = lerpAngle(rm.rotation.y, ry, k);
+    });
+  }
+  if (lastSnap && lastSnap.of) {
+    lastSnap.of.forEach((on, i) => {
+      const f = oilFires[i]; if (!f) return;
+      f.visible = !!on;
+      if (on) {
+        f.children.forEach((ch, idx) => {
+          if (ch.isMesh) ch.scale.set(1 + Math.sin(time * 16 + idx) * 0.15, 0.85 + Math.sin(time * 22 + idx * 2) * 0.3, 1);
+        });
+        if (Math.random() < 0.22) {
+          const o = C.MAP.oils[i];
+          spawnPuff(o.x + (Math.random() - 0.5) * o.r, 0.7, o.z + (Math.random() - 0.5) * o.r, { color: Math.random() < 0.5 ? 0xff7a1a : 0x555555, size: 0.7, vy: 1.6, life: 0.9 });
+        }
+      }
     });
   }
   ovenWindowMat.emissiveIntensity = roasting ? 1.2 + Math.sin(time * 12) * 0.4 : 0.15;

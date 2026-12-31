@@ -139,5 +139,17 @@ export function play(kind) {
       tone('square', 680, 880, 0.07, 0.12);
       tone('triangle', 240, 110, 0.12, 0.2, 0.05);
       break;
+    case 'ignite':
+      noise(0.45, { vol: 0.24, freq: 520, type: 'lowpass' });
+      tone('sawtooth', 160, 420, 0.22, 0.14);
+      break;
+    case 'burn':
+      tone('sawtooth', 520, 260, 0.14, 0.16);
+      noise(0.2, { vol: 0.15, freq: 1400, type: 'bandpass' });
+      break;
+    case 'extinguish':
+      noise(0.5, { vol: 0.2, freq: 3200, type: 'highpass' });
+      tone('sine', 640, 320, 0.18, 0.12);
+      break;
   }
 }

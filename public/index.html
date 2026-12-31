@@ -12,81 +12,138 @@
 
   <!-- 大厅 -->
   <div id="lobby" class="panel center">
-    <div class="logo">🐷🔥</div>
+    <div class="badge-pill">U3 深夜烘焙店 · 非对称派对</div>
+    <div class="logo-wrap">
+      <span class="logo">🐷</span>
+      <span class="logo-flame">🔥</span>
+    </div>
     <h1>烤乳猪之夜</h1>
-    <p class="sub">真猪猪就藏在猪群里。找出她，把她做成烤乳猪！</p>
-    <label>你的昵称<input id="name" maxlength="12" placeholder="输入昵称" /></label>
-    <button id="btnCreate" class="primary">🐷 我是主播猪猪：创建房间</button>
-    <div class="or">—— 或者 ——</div>
-    <div class="row">
-      <input id="code" maxlength="4" placeholder="房间码" />
-      <button id="btnJoin">👨‍🍳 加入房间（观众）</button>
+    <p class="sub">真猪猪混在猪群里偷吃面包。找出她，送进烤箱！</p>
+
+    <div class="field">
+      <label for="name">你的昵称</label>
+      <input id="name" maxlength="12" placeholder="输入昵称，如：莜山猪猪" />
+    </div>
+
+    <button id="btnCreate" class="primary">🐷 创建房间（房主）</button>
+
+    <div class="divider"><span>或者加入好友的房间</span></div>
+
+    <div class="join-row">
+      <input id="code" maxlength="4" placeholder="4位房间码" />
+      <button id="btnJoin" class="secondary">👨‍🍳 加入房间</button>
     </div>
     <p id="lobbyErr" class="err"></p>
   </div>
 
   <!-- 房间等待 -->
-  <div id="room" class="panel center hidden">
-    <div class="code-label">房间码</div>
-    <div id="roomCode" class="code-big">----</div>
-    <div class="invite">邀请链接：<span id="inviteLink"></span> <button id="btnCopy" class="small">复制</button></div>
-    <h3>玩家</h3>
+  <div id="room" class="panel center room-panel hidden">
+    <div class="room-header">
+      <div>
+        <div class="code-label">房间码</div>
+        <div id="roomCode" class="code-big">----</div>
+      </div>
+      <div class="invite-box">
+        <div class="code-label">邀请链接</div>
+        <div class="invite-row">
+          <span id="inviteLink"></span>
+          <button id="btnCopy" class="chip-btn">复制</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">在线玩家</div>
     <ul id="playerList"></ul>
+
     <div id="hostOpts" class="hidden">
-      <h3>单人试玩 / 房间设置</h3>
-      <div class="row" style="margin-bottom:10px">
+      <div class="section-title">房主设置</div>
+      <div class="seg-group">
         <button id="btnAsPig">🐷 我当猪猪</button>
         <button id="btnAsChef">👨‍🍳 我当观众（AI 当真猪）</button>
       </div>
-      <div class="row" style="align-items:center;justify-content:center;margin-bottom:12px">
-        <span style="font-size:14px;color:#e8c477">AI 观众陪玩：</span>
-        <button id="btnBotMinus" class="small">-</button>
-        <span id="botCount" style="min-width:24px;font-weight:bold">0</span>
-        <button id="btnBotPlus" class="small">+</button>
+      <div class="bot-bar">
+        <span>🤖 AI 观众陪玩</span>
+        <div class="stepper">
+          <button id="btnBotMinus" class="icon-btn">−</button>
+          <span id="botCount">0</span>
+          <button id="btnBotPlus" class="icon-btn">+</button>
+        </div>
       </div>
     </div>
+
     <div id="jobBox" class="hidden">
-      <h3>选择职业 <span class="hint">（局内按 R 释放职业技能）</span></h3>
+      <div class="section-title">选择职业 <span class="hint">局内按 <kbd>R</kbd> 释放技能</span></div>
       <div id="jobs"></div>
       <div id="jobDesc" class="job-desc"></div>
     </div>
-    <button id="btnStart" class="primary hidden">开始游戏</button>
-    <p id="waitHint" class="hint">等待主播开始游戏…</p>
+
+    <button id="btnStart" class="primary hidden">🔥 开始烤乳猪！</button>
+    <p id="waitHint" class="hint"></p>
   </div>
 
   <!-- 游戏内 HUD -->
   <div id="hud" class="hidden">
     <div id="topbar">
-      <span id="timer">5:00</span>
-      <span id="breadCount">🍞 15</span>
-      <span id="roleTag"></span>
-      <button id="btnMute" class="small" style="pointer-events:auto" title="开关音效">🔊</button>
+      <div class="stat-pill timer-pill">⏱ <span id="timer">5:00</span></div>
+      <div class="stat-pill bread-pill"><span id="breadCount">🍞 0/10</span></div>
+      <div class="stat-pill role-pill" id="roleTag"></div>
+      <button id="btnMute" class="mute-btn" title="开关音效">🔊</button>
     </div>
+
     <div id="bars">
-      <div id="struggleWrap" class="bar hidden"><div class="bar-label">猪猪挣扎中！</div><div class="bar-bg"><div id="struggleBar" class="bar-fill red"></div></div></div>
-      <div id="ovenWrap" class="bar hidden">
-        <div class="bar-label">🔥 烤制进度 <span id="holders"></span></div>
+      <div id="struggleWrap" class="bar-card hidden">
+        <div class="bar-label"><span>🐷 猪猪挣扎中！</span><span class="bar-tip">狂按空格挣脱</span></div>
+        <div class="bar-bg"><div id="struggleBar" class="bar-fill red"></div></div>
+      </div>
+      <div id="ovenWrap" class="bar-card hidden">
+        <div class="bar-label"><span>🔥 烤制进度</span><span id="holders" class="bar-tip"></span></div>
         <div class="bar-bg"><div id="roastBar" class="bar-fill gold"></div></div>
-        <div class="bar-label">🚪 烤箱门被撞开</div>
+        <div class="bar-label" style="margin-top:8px"><span>🚪 烤箱门松动</span></div>
         <div class="bar-bg"><div id="doorBar" class="bar-fill red"></div></div>
       </div>
     </div>
-    <div id="cds" class="hidden">
-      <div class="cd" id="cdFart"><b>Shift</b>火屁冲撞<span></span></div>
-      <div class="cd" id="cdStampede"><b>Q</b>猪群号令<span></span></div>
+
+    <div id="cds" class="skill-dock hidden">
+      <div class="skill-card" id="cdFart">
+        <kbd>Shift</kbd>
+        <div class="skill-title">火屁冲撞</div>
+        <span class="skill-state">就绪</span>
+      </div>
+      <div class="skill-card" id="cdStampede">
+        <kbd>Q</kbd>
+        <div class="skill-title">猪群号令</div>
+        <span class="skill-state">就绪</span>
+      </div>
     </div>
-    <div id="chefCds" class="hidden">
-      <div class="cd" id="cdDive"><b>Shift</b>飞扑<span></span></div>
-      <div class="cd" id="cdSkill"><b>R</b><em id="skillName" style="font-style:normal">技能</em><span></span></div>
+
+    <div id="chefCds" class="skill-dock hidden">
+      <div class="skill-card" id="cdDive">
+        <kbd>Shift</kbd>
+        <div class="skill-title">飞扑抓猪</div>
+        <span class="skill-state">就绪</span>
+      </div>
+      <div class="skill-card accent" id="cdSkill">
+        <kbd>R</kbd>
+        <div class="skill-title" id="skillName">职业技能</div>
+        <span class="skill-state">就绪</span>
+      </div>
     </div>
+
     <div id="help"></div>
   </div>
 
   <div id="banner" class="hidden"></div>
-  <div id="curtain" class="hidden"><div><div class="big">🙈 猪猪正在混进猪群…</div><div id="curtainCount" class="count">8</div></div></div>
+  <div id="curtain" class="hidden">
+    <div class="curtain-box">
+      <div class="big">🙈 猪猪正在混进猪群…</div>
+      <div id="curtainCount" class="count">8</div>
+      <div class="curtain-sub">仔细听，准备搜查深夜烘焙店！</div>
+    </div>
+  </div>
   <div id="blind"></div>
 
-  <div id="result" class="panel center hidden">
+  <div id="result" class="panel center result-panel hidden">
+    <div class="badge-pill">本局结算</div>
     <h1 id="resultTitle"></h1>
     <p id="resultReason"></p>
     <div id="resultBody"></div>
