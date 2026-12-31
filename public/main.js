@@ -180,34 +180,8 @@ function makeOilTexture() {
   return tex;
 }
 
-  // 油污打滑区（可被火屁点燃！）
-  const oilTex = makeOilTexture();
-  for (const o of M.oils) {
-    const size = o.r * 2.55;
-    const puddle = new THREE.Mesh(
-      new THREE.PlaneGeometry(size, size),
-      new THREE.MeshStandardMaterial({ map: oilTex, transparent: true, roughness: 0.08, metalness: 0.45, depthWrite: false })
-    );
-    puddle.rotation.x = -Math.PI / 2; puddle.rotation.z = (o.x * 1.3 + o.z) % 6.28;
-    puddle.position.set(o.x, 0.02, o.z);
-    scene.add(puddle);
-    // 油污着火时的 3D 火焰簇
-    const fire = new THREE.Group();
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2, d = i === 0 ? 0 : o.r * 0.45;
-      const cone = new THREE.Mesh(
-        new THREE.ConeGeometry(0.28 + (i % 2) * 0.1, 0.9 + (i % 3) * 0.25, 6),
-        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff6a1a : 0xffc83d, transparent: true, opacity: 0.9 })
-      );
-      cone.position.set(Math.cos(a) * d, 0.45, Math.sin(a) * d);
-      fire.add(cone);
-    }
-    const glow = new THREE.PointLight(0xff6a1a, 8, 6); glow.position.y = 0.8; fire.add(glow);
-    fire.position.set(o.x, 0, o.z);
-    fire.visible = false;
-    scene.add(fire);
-    oilFires.push(fire);
-  }
+  // 油污贴图预生成（动态油污和油桶按快照创建）
+  oilTex = makeOilTexture();
   // 扫地机器人（低阶魔导傀儡）
   for (const r of M.roombas) {
     const rg = new THREE.Group();
@@ -232,11 +206,49 @@ function makeOilTexture() {
     breadMeshes[i] = g;
   });
 }
-let ovenWindowMat = null, ovenWindow = null, ovenRing = null;
+let ovenWindowMat = null, ovenWindow = null, ovenRing = null, oilTex = null;
 const breadMeshes = [];
 const roombaMeshes = [];
-const oilFires = [];
+const oilObjs = new Map();
+const barrelObjs = new Map();
 buildMap();
+
+function makeOilObj(x, z, r) {
+  const g = new THREE.Group();
+  const size = r * 2.55;
+  const puddle = new THREE.Mesh(
+    new THREE.PlaneGeometry(size, size),
+    new THREE.MeshStandardMaterial({ map: oilTex, transparent: true, roughness: 0.08, metalness: 0.45, depthWrite: false })
+  );
+  puddle.rotation.x = -Math.PI / 2; puddle.rotation.z = (x * 1.3 + z) % 6.28;
+  puddle.position.y = 0.02; g.add(puddle);
+  const fire = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2, d = i === 0 ? 0 : r * 0.45;
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(0.28 + (i % 2) * 0.1, 0.9 + (i % 3) * 0.25, 6),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff6a1a : 0xffc83d, transparent: true, opacity: 0.9 })
+    );
+    cone.position.set(Math.cos(a) * d, 0.45, Math.sin(a) * d);
+    fire.add(cone);
+  }
+  const glow = new THREE.PointLight(0xff6a1a, 8, 6); glow.position.y = 0.8; fire.add(glow);
+  fire.visible = false; g.add(fire);
+  g.position.set(x, 0, z);
+  scene.add(g);
+  return { group: g, fire, x, z, r };
+}
+
+function makeBarrelObj(x, z) {
+  const g = new THREE.Group();
+  // 亮黄色食用油桶（带红盖子和油滴腰带）
+  g.add(mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.88, 12), mat(0xf4b938), 0, 0.44, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.12, 12), mat(0xc97b18), 0, 0.44, 0, false));
+  g.add(mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.14, 8), mat(0xd63031), 0, 0.94, 0));
+  g.position.set(x, 0, z);
+  scene.add(g);
+  return g;
+}
 
 // ================= 角色模型 =================
 function makePig({ roast = false } = {}) {
@@ -345,6 +357,10 @@ function createEnt(id, kind) {
 function clearEnts() {
   for (const e of ents.values()) scene.remove(e.group);
   ents.clear();
+  for (const o of oilObjs.values()) scene.remove(o.group);
+  oilObjs.clear();
+  for (const b of barrelObjs.values()) scene.remove(b);
+  barrelObjs.clear();
   if (roastFocus) { scene.remove(roastFocus.obj); roastFocus = null; }
 }
 
@@ -530,6 +546,8 @@ function onFx(m) {
     case 'ignite': SFX.play('ignite'); burst(m.x, 0.5, m.z, 0xff6a1a, 24, 4, 1.0); floatText('🔥 油着火了！', m.x, 2.2, m.z, '#ff9a3c'); break;
     case 'burn': SFX.play('burn'); burst(m.x, 0.8, m.z, 0xff5a1a, 12, 3, 0.7); floatText('🔥 烫！', m.x, 2.1, m.z, '#ff8a3c'); break;
     case 'extinguish': SFX.play('extinguish'); burst(m.x, 0.6, m.z, 0xe8f6ff, 26, 3.5, 1.2); floatText('💨 扑灭！', m.x, 2.2, m.z, '#cfe8ff'); break;
+    case 'barrel': SFX.play('barrel'); burst(m.x, 0.5, m.z, 0xd49428, 18, 3.5, 0.9); floatText('🛢️ 油泼了！', m.x, 2.0, m.z, '#ffd27a'); break;
+    case 'hotpig': SFX.play('hotpig'); burst(m.x, 0.7, m.z, 0xff6a1a, 16, 3.5, 0.8); floatText('🔥 烫屁股！', m.x, 2.2, m.z, '#ff9a3c'); break;
   }
 }
 
@@ -885,20 +903,33 @@ function frame() {
       rm.rotation.y = lerpAngle(rm.rotation.y, ry, k);
     });
   }
-  if (lastSnap && lastSnap.of) {
-    lastSnap.of.forEach((on, i) => {
-      const f = oilFires[i]; if (!f) return;
-      f.visible = !!on;
+  if (lastSnap && lastSnap.oils) {
+    const seen = new Set();
+    for (const [id, x, z, r, on] of lastSnap.oils) {
+      seen.add(id);
+      let o = oilObjs.get(id);
+      if (!o) { o = makeOilObj(x, z, r); oilObjs.set(id, o); }
+      o.fire.visible = !!on;
       if (on) {
-        f.children.forEach((ch, idx) => {
+        o.fire.children.forEach((ch, idx) => {
           if (ch.isMesh) ch.scale.set(1 + Math.sin(time * 16 + idx) * 0.15, 0.85 + Math.sin(time * 22 + idx * 2) * 0.3, 1);
         });
         if (Math.random() < 0.22) {
-          const o = C.MAP.oils[i];
           spawnPuff(o.x + (Math.random() - 0.5) * o.r, 0.7, o.z + (Math.random() - 0.5) * o.r, { color: Math.random() < 0.5 ? 0xff7a1a : 0x555555, size: 0.7, vy: 1.6, life: 0.9 });
         }
       }
-    });
+    }
+    for (const [id, o] of oilObjs) if (!seen.has(id)) { scene.remove(o.group); oilObjs.delete(id); }
+  }
+  if (lastSnap && lastSnap.brl) {
+    const seen = new Set();
+    for (const [id, x, z] of lastSnap.brl) {
+      seen.add(id);
+      let b = barrelObjs.get(id);
+      if (!b) { b = makeBarrelObj(x, z); barrelObjs.set(id, b); }
+      b.position.y = Math.sin(time * 3 + x) * 0.04;
+    }
+    for (const [id, b] of barrelObjs) if (!seen.has(id)) { scene.remove(b); barrelObjs.delete(id); }
   }
   ovenWindowMat.emissiveIntensity = roasting ? 1.2 + Math.sin(time * 12) * 0.4 : 0.15;
   ovenLight.intensity = roasting ? 25 + Math.sin(time * 10) * 8 : 0;

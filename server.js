@@ -63,7 +63,9 @@ class Room {
     this.breadEaten = 0;
     this.baits = [];
     this.roombas = [];
-    this.oilFire = [];
+    this.oils = [];
+    this.barrels = [];
+    this.barrelRespawnAt = [];
     this.oven = null;
     this.timeLeft = 0;
     this.phaseT = 0;
@@ -126,7 +128,7 @@ class Room {
       id: rid(), kind, pid: null, ai: null,
       x, y: 0, z, vx: 0, vy: 0, vz: 0, ry: rand(0, Math.PI * 2), onGround: true,
       stun: 0, dash: null, anim: 0, animUntil: 0, animLock: 0, smoke: 0, mark: 0,
-      trapped: 0, slow: 0, wet: 0, slip: 0, slipCd: 0, bonkCd: 0,
+      trapped: 0, slow: 0, wet: 0, slip: 0, slipCd: 0, onFire: 0, fireCd: 0, bonkCd: 0,
       carriedBy: null, carrying: null, inOven: false, thrown: 0, thrownAt: 0, lastThrower: null,
       grabImmune: 0, struggle: 0, cd: {},
     };
@@ -192,7 +194,11 @@ class Room {
     if (this.phase !== 'lobby') return;
     this.chefs.clear(); this.pigs.clear(); this.botChefs = []; this.baits = []; this.oven = null; this.stampedeUntil = 0;
     this.roombas = C.MAP.roombas.map((r) => ({ x: r.x, z: r.z, vx: r.vx, vz: r.vz, ry: Math.atan2(r.vx, r.vz) }));
-    this.oilFire = new Array(C.MAP.oils.length).fill(0);
+    // 每局随机刷 2 滩初始油污 + 3 个可打翻的食用油桶
+    const spots = [...C.MAP.oilSpots].sort(() => Math.random() - 0.5);
+    this.oils = spots.slice(0, 2).map(([x, z]) => ({ id: rid(), x, z, r: 1.65, fireUntil: 0, expiresAt: this.time + 90 }));
+    this.barrels = spots.slice(2, 5).map(([x, z]) => ({ id: rid(), x, z }));
+    this.barrelRespawnAt = [];
     this.realBotStats = newStats();
     this.breadRespawn = new Array(C.MAP.bread.length).fill(0);
     this.breadEaten = 0;
@@ -393,12 +399,11 @@ class Room {
     } else if (job === 'firefighter') {
       // 高压灭火器：吹飞暴走猪群 + 浇灭假猪火苗 + 扑灭燃烧油污！
       this.broadcast({ t: 'fx', k: 'spray', x: e.x + fx * 2.5, z: e.z + fz * 2.5, fx, fz });
-      for (let i = 0; i < C.MAP.oils.length; i++) {
-        if (!(this.oilFire[i] > now)) continue;
-        const o = C.MAP.oils[i];
+      for (const o of this.oils) {
+        if (!(o.fireUntil > now)) continue;
         const dx = o.x - e.x, dz = o.z - e.z, d = Math.hypot(dx, dz);
         if (d < 8.2 && (d < 2.2 || (dx * fx + dz * fz) / d > 0.2)) {
-          this.oilFire[i] = 0;
+          o.fireUntil = 0;
           this.broadcast({ t: 'fx', k: 'extinguish', x: o.x, z: o.z });
         }
       }
@@ -579,6 +584,7 @@ class Room {
     if (e.stun > 0 || e.animLock > now || e.trapped > now) { mx = 0; mz = 0; }
     if ((mx || mz) && e.anim) e.anim = 0;
     let speed = now < this.stampedeUntil ? C.STAMPEDE_SPEED : C.PIG_SPEED;
+    if (e.onFire > now) speed *= 1.45;
     if (e.slow > now) speed *= 0.5;
     this.accel(e, mx * speed, mz * speed, dt);
   }
@@ -627,7 +633,14 @@ class Room {
     const a = e.ai, now = this.time;
     if (e.dash) { this.runDash(e, dt); return; }
     if (e.stun > 0 || e.trapped > now) { this.accel(e, 0, 0, dt); return; }
-    const slowK = e.slow > now ? 0.5 : 1;
+    const slowK = (e.slow > now ? 0.5 : 1) * (e.onFire > now ? 1.45 : 1);
+    if (e.onFire > now) {
+      e.anim = 0;
+      if (a.state !== 'hot' || a.t <= 0) { a.state = 'hot'; a.t = rand(0.35, 0.7); a.dir = rand(0, Math.PI * 2); }
+      a.t -= dt;
+      this.accel(e, Math.sin(a.dir) * C.PIG_SPEED * slowK, Math.cos(a.dir) * C.PIG_SPEED * slowK, dt);
+      return;
+    } else if (a.state === 'hot') this.aiPick(e);
     a.fartT -= dt;
     if (a.fartT <= 0) {
       a.fartT = rand(20, 50);
@@ -969,30 +982,78 @@ class Room {
 
   stepOils() {
     const now = this.time;
-    // 冒烟或正在火屁冲撞的猪经过油污会点燃它！
-    for (const pg of this.pigs.values()) {
-      if (pg.carriedBy || pg.inOven) continue;
-      const fiery = pg.smoke > now || (pg.dash && pg.dash.type === 'fart');
-      if (!fiery) continue;
-      for (let i = 0; i < C.MAP.oils.length; i++) {
-        const o = C.MAP.oils[i];
-        if ((pg.x - o.x) ** 2 + (pg.z - o.z) ** 2 < (o.r + 0.55) ** 2) {
-          if (!(this.oilFire[i] > now)) this.broadcast({ t: 'fx', k: 'ignite', x: o.x, z: o.z });
-          this.oilFire[i] = now + 14;
+    // 清理过期油污
+    this.oils = this.oils.filter((o) => o.expiresAt > now || o.fireUntil > now);
+    // 重刷被打翻的油桶
+    for (let i = this.barrelRespawnAt.length - 1; i >= 0; i--) {
+      if (this.barrelRespawnAt[i] <= now) {
+        this.barrelRespawnAt.splice(i, 1);
+        const cands = C.MAP.oilSpots.filter(([x, z]) => !this.barrels.some((b) => Math.hypot(b.x - x, b.z - z) < 2));
+        const pick = cands.length ? cands[Math.floor(Math.random() * cands.length)] : [rand(-12, 12), rand(-8, 6)];
+        this.barrels.push({ id: rid(), x: pick[0], z: pick[1] });
+      }
+    }
+    // 撞翻食用油桶 → 当场泼出一滩新油污！
+    const tipCheck = (e) => {
+      if (e.carriedBy || e.inOven || e.y > 0.8) return;
+      for (let i = this.barrels.length - 1; i >= 0; i--) {
+        const b = this.barrels[i];
+        if ((e.x - b.x) ** 2 + (e.z - b.z) ** 2 < 0.88 * 0.88) {
+          this.barrels.splice(i, 1);
+          this.barrelRespawnAt.push(now + 16);
+          const oil = { id: rid(), x: b.x, z: b.z, r: 1.65, fireUntil: 0, expiresAt: now + 28 };
+          if (e.kind === 'pig' && (e.smoke > now || e.onFire > now || (e.dash && e.dash.type === 'fart'))) {
+            oil.fireUntil = now + 14;
+            this.broadcast({ t: 'fx', k: 'ignite', x: b.x, z: b.z });
+          } else {
+            this.broadcast({ t: 'fx', k: 'barrel', x: b.x, z: b.z });
+          }
+          this.oils.push(oil);
+        }
+      }
+    };
+    for (const c of this.chefs.values()) tipCheck(c);
+    for (const pg of this.pigs.values()) tipCheck(pg);
+
+    // 扫地机器人经过未点燃的油污时慢慢吸干
+    for (const rm of this.roombas) {
+      for (const o of this.oils) {
+        if (!(o.fireUntil > now) && (rm.x - o.x) ** 2 + (rm.z - o.z) ** 2 < o.r * o.r) {
+          o.expiresAt = Math.min(o.expiresAt, now + 1.2);
         }
       }
     }
+
+    // 冒烟/火屁/着火的猪经过油污会点燃它！
+    for (const pg of this.pigs.values()) {
+      if (pg.carriedBy || pg.inOven) continue;
+      const fiery = pg.smoke > now || pg.onFire > now || (pg.dash && pg.dash.type === 'fart');
+      if (!fiery) continue;
+      for (const o of this.oils) {
+        if ((pg.x - o.x) ** 2 + (pg.z - o.z) ** 2 < (o.r + 0.55) ** 2) {
+          if (!(o.fireUntil > now)) this.broadcast({ t: 'fx', k: 'ignite', x: o.x, z: o.z });
+          o.fireUntil = now + 14;
+        }
+      }
+    }
+
     const check = (e) => {
       if (e.carriedBy || e.inOven || e.y > 0.25) return;
-      for (let i = 0; i < C.MAP.oils.length; i++) {
-        const o = C.MAP.oils[i];
+      for (const o of this.oils) {
         if ((e.x - o.x) ** 2 + (e.z - o.z) ** 2 >= o.r * o.r) continue;
-        // 燃烧中的油污：烫飞观众！
-        if (this.oilFire[i] > now) {
+        // 燃烧中的油污
+        if (o.fireUntil > now) {
           if (e.kind === 'chef' && !(e.bonkCd > now)) {
             const dx = e.x - o.x, dz = e.z - o.z, d = Math.hypot(dx, dz) || 1;
             e.vx = dx / d * 8.5; e.vz = dz / d * 8.5; e.vy = 4.6; e.stun = 0.75; e.bonkCd = now + 1.5; e.dash = null;
             this.broadcast({ t: 'fx', k: 'burn', x: e.x, z: e.z });
+          } else if (e.kind === 'pig' && !(e.fireCd > now)) {
+            // 着火小猪「风火轮」：弹起 + 屁股着火 2.5s + 移速暴涨且打滑失控！
+            e.onFire = now + 2.5; e.fireCd = now + 3.2; e.slip = now + 2.5;
+            e.smoke = Math.max(e.smoke, now + 3.2); e.vy = 4.2; e.anim = 0;
+            const ang = Math.hypot(e.vx, e.vz) > 0.5 ? Math.atan2(e.vx, e.vz) : rand(0, Math.PI * 2);
+            e.vx = Math.sin(ang) * 7.8; e.vz = Math.cos(ang) * 7.8;
+            this.broadcast({ t: 'fx', k: 'hotpig', x: e.x, z: e.z });
           }
           break;
         }
@@ -1044,7 +1105,8 @@ class Room {
       sg: real && real.carriedBy ? r2(real.struggle / 100) : -1,
       st: now < this.stampedeUntil ? 1 : 0,
       rm: this.roombas.map((r) => [r2(r.x), r2(r.z), r2(r.ry)]),
-      of: this.oilFire.map((t) => (t > now ? 1 : 0)),
+      oils: this.oils.map((o) => [o.id, r2(o.x), r2(o.z), r2(o.r), o.fireUntil > now ? 1 : 0]),
+      brl: this.barrels.map((b) => [b.id, r2(b.x), r2(b.z)]),
     });
     const pp = this.pigPlayer;
     if (pp && real) {

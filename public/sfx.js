@@ -151,5 +151,13 @@ export function play(kind) {
       noise(0.5, { vol: 0.2, freq: 3200, type: 'highpass' });
       tone('sine', 640, 320, 0.18, 0.12);
       break;
+    case 'barrel':
+      tone('triangle', 320, 140, 0.1, 0.22);
+      noise(0.25, { vol: 0.16, freq: 800, type: 'lowpass', delay: 0.06 });
+      break;
+    case 'hotpig':
+      tone('sawtooth', 420, 860, 0.14, 0.16);
+      tone('sawtooth', 680, 980, 0.12, 0.14, 0.1);
+      break;
   }
 }
