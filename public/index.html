@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>烤乳猪之夜 · U3 烘焙店</title>
+  <link rel="stylesheet" href="/style.css" />
+  <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
+</head>
+<body>
+  <div id="game"></div>
+
+  <!-- 大厅 -->
+  <div id="lobby" class="panel center">
+    <div class="logo">🐷🔥</div>
+    <h1>烤乳猪之夜</h1>
+    <p class="sub">真猪猪就藏在猪群里。找出她，把她做成烤乳猪！</p>
+    <label>你的昵称<input id="name" maxlength="12" placeholder="输入昵称" /></label>
+    <button id="btnCreate" class="primary">🐷 我是主播猪猪：创建房间</button>
+    <div class="or">—— 或者 ——</div>
+    <div class="row">
+      <input id="code" maxlength="4" placeholder="房间码" />
+      <button id="btnJoin">👨‍🍳 加入房间（观众）</button>
+    </div>
+    <p id="lobbyErr" class="err"></p>
+  </div>
+
+  <!-- 房间等待 -->
+  <div id="room" class="panel center hidden">
+    <div class="code-label">房间码</div>
+    <div id="roomCode" class="code-big">----</div>
+    <div class="invite">邀请链接：<span id="inviteLink"></span> <button id="btnCopy" class="small">复制</button></div>
+    <h3>玩家</h3>
+    <ul id="playerList"></ul>
+    <div id="hostOpts" class="hidden">
+      <h3>单人试玩 / 房间设置</h3>
+      <div class="row" style="margin-bottom:10px">
+        <button id="btnAsPig">🐷 我当猪猪</button>
+        <button id="btnAsChef">👨‍🍳 我当观众（AI 当真猪）</button>
+      </div>
+      <div class="row" style="align-items:center;justify-content:center;margin-bottom:12px">
+        <span style="font-size:14px;color:#e8c477">AI 观众陪玩：</span>
+        <button id="btnBotMinus" class="small">-</button>
+        <span id="botCount" style="min-width:24px;font-weight:bold">0</span>
+        <button id="btnBotPlus" class="small">+</button>
+      </div>
+    </div>
+    <div id="jobBox" class="hidden">
+      <h3>选择职业 <span class="hint">（局内按 R 释放职业技能）</span></h3>
+      <div id="jobs"></div>
+      <div id="jobDesc" class="job-desc"></div>
+    </div>
+    <button id="btnStart" class="primary hidden">开始游戏</button>
+    <p id="waitHint" class="hint">等待主播开始游戏…</p>
+  </div>
+
+  <!-- 游戏内 HUD -->
+  <div id="hud" class="hidden">
+    <div id="topbar">
+      <span id="timer">5:00</span>
+      <span id="breadCount">🍞 15</span>
+      <span id="roleTag"></span>
+    </div>
+    <div id="bars">
+      <div id="struggleWrap" class="bar hidden"><div class="bar-label">猪猪挣扎中！</div><div class="bar-bg"><div id="struggleBar" class="bar-fill red"></div></div></div>
+      <div id="ovenWrap" class="bar hidden">
+        <div class="bar-label">🔥 烤制进度 <span id="holders"></span></div>
+        <div class="bar-bg"><div id="roastBar" class="bar-fill gold"></div></div>
+        <div class="bar-label">🚪 烤箱门被撞开</div>
+        <div class="bar-bg"><div id="doorBar" class="bar-fill red"></div></div>
+      </div>
+    </div>
+    <div id="cds" class="hidden">
+      <div class="cd" id="cdFart"><b>Shift</b>火屁冲撞<span></span></div>
+      <div class="cd" id="cdStampede"><b>Q</b>猪群号令<span></span></div>
+    </div>
+    <div id="chefCds" class="hidden">
+      <div class="cd" id="cdDive"><b>Shift</b>飞扑<span></span></div>
+      <div class="cd" id="cdSkill"><b>R</b><em id="skillName" style="font-style:normal">技能</em><span></span></div>
+    </div>
+    <div id="help"></div>
+  </div>
+
+  <div id="banner" class="hidden"></div>
+  <div id="curtain" class="hidden"><div><div class="big">🙈 猪猪正在混进猪群…</div><div id="curtainCount" class="count">8</div></div></div>
+  <div id="blind"></div>
+
+  <div id="result" class="panel center hidden">
+    <h1 id="resultTitle"></h1>
+    <p id="resultReason"></p>
+    <div id="resultBody"></div>
+    <button id="btnRestart" class="primary hidden">再来一局</button>
+    <p id="resultWait" class="hint hidden">等待主播开始下一局…</p>
+  </div>
+
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
