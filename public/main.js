@@ -212,10 +212,19 @@ function showTimePenalty(sec) {
 // ================= 网络 =================
 function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 
+function getWsUrl() {
+  const h = location.hostname;
+  const sameHost = h === 'localhost' || h === '127.0.0.1' || /^\d+\.\d+\.\d+\.\d+$/.test(h)
+    || h.endsWith('.onrender.com') || h.endsWith('.trycloudflare.com');
+  return sameHost
+    ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host
+    : 'wss://roast-pig-night.onrender.com';
+}
+
 function connect(onOpen) {
   if (ws && ws.readyState === 1) { onOpen(); return; }
   if (ws && ws.readyState === 0) { ws.addEventListener('open', onOpen, { once: true }); return; }
-  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws = new WebSocket(getWsUrl());
   ws.addEventListener('open', onOpen, { once: true });
   ws.onmessage = (ev) => handle(JSON.parse(ev.data));
   ws.onclose = () => {
@@ -487,18 +496,25 @@ $('btnBotPlus').onclick = () => send({ t: 'bots', count: Math.min(6, aiChefs + 1
 $('btnMute').textContent = SFX.isMuted() ? '🔇' : '🔊';
 $('btnMute').onclick = () => { $('btnMute').textContent = SFX.toggleMute() ? '🔇' : '🔊'; };
 $('btnCopy').onclick = () => {
-  navigator.clipboard?.writeText($('inviteLink').textContent);
+  const txt = $('inviteLink').textContent;
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(txt).catch(() => fallbackCopy(txt));
+  } else fallbackCopy(txt);
   $('btnCopy').textContent = '✅';
   setTimeout(() => { $('btnCopy').textContent = '📋'; }, 1500);
 };
-$('btnLeave').onclick = () => { location.href = '/'; };
+function fallbackCopy(txt) {
+  const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch {} document.body.removeChild(ta);
+}
+$('btnLeave').onclick = () => { location.href = location.pathname; };
 
 function renderRoster() {
   if (phase !== 'lobby') return;
   const me = roster.find((p) => p.id === myId);
   const amChef = me ? me.role === 'chef' : !isHost;
   $('roomCode').textContent = roomCode;
-  $('inviteLink').textContent = `${location.origin}/?room=${roomCode}`;
+  $('inviteLink').textContent = `${location.origin}${location.pathname}?room=${roomCode}`;
   $('onlineCount').textContent = `多人在线 · ${roster.length + aiChefs}/${C.MAX_PLAYERS}`;
   const listHtml = roster.map((p) => {
     const ico = p.role === 'pig' ? '🐷' : (JOB_ICONS[p.job] || '👨‍🍳');

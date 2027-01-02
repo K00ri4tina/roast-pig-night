@@ -27,7 +27,7 @@ html, body {
 #lobbyBackdrop { position: fixed; inset: 0; z-index: 15; overflow: hidden; pointer-events: none; }
 .lobby-art {
   position: absolute; inset: -1.5%;
-  background: url('/assets/lobby-bg.jpg') center center / cover no-repeat;
+  background: url('./assets/lobby-bg.jpg') center center / cover no-repeat;
   animation: gentlePan 18s ease-in-out infinite alternate;
 }
 @keyframes gentlePan { from { transform: scale(1.01) translateX(0); } to { transform: scale(1.045) translateX(-0.8%); } }
