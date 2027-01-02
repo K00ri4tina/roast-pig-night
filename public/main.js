@@ -246,7 +246,7 @@ function connect(onOpen) {
   ws.addEventListener('open', onOpen, { once: true });
   ws.onmessage = (ev) => handle(JSON.parse(ev.data));
   ws.onclose = () => {
-    if (phase !== 'closed') { showLobbyError('与服务器的连接断开了，请刷新页面'); }
+    if (!isLocal && phase !== 'closed') { showLobbyError('与服务器的连接断开了，请刷新页面'); }
   };
 }
 
@@ -500,7 +500,10 @@ function getName() { const n = $('name').value.trim(); localStorage.setItem('rpn
 async function checkNickname(name) {
   try {
     if (window.toy && typeof window.toy.checkInputSafety === 'function') {
-      const res = await window.toy.checkInputSafety(name);
+      const res = await Promise.race([
+        Promise.resolve(window.toy.checkInputSafety({ content: name })).catch(() => window.toy.checkInputSafety(name)),
+        new Promise((r) => setTimeout(() => r(true), 1200)),
+      ]);
       if (res === false || (res && (res.safe === false || res.pass === false || res.isSafe === false))) {
         $('lobbyErr').textContent = '昵称包含不支持的内容，换一个试试哦';
         return false;
@@ -511,8 +514,9 @@ async function checkNickname(name) {
 }
 
 $('btnSolo').onclick = async () => {
-  const name = getName() || '小猪玩家';
-  if (!(await checkNickname(name))) return;
+  const raw = getName();
+  const name = raw || '小猪玩家';
+  if (raw && !(await checkNickname(name))) return;
   startLocalSolo(name);
 };
 $('btnCreate').onclick = async () => {
