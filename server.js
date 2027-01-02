@@ -291,6 +291,7 @@ class Room {
         break;
       case 'start': if (p.isHost) this.startRound(); break;
       case 'restart': if (p.isHost && this.phase === 'end') this.toLobby(); break;
+      case 'ping': this.send(p, { t: 'pong', ts: m.ts }); break;
     }
   }
 

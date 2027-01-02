@@ -15,12 +15,13 @@ let camMode = 'follow';
 let roastFocus = null;
 const ents = new Map();
 
+const isMobilePerf = matchMedia('(pointer: coarse)').matches || innerWidth < 900;
 // ================= 渲染基础 =================
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobilePerf, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobilePerf ? 1.25 : 1.75));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = isMobilePerf ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
@@ -39,7 +40,8 @@ scene.add(hemiLight);
 const sun = new THREE.DirectionalLight(0xffdfb8, 1.65);
 sun.position.set(12, 26, 16);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+const shadowRes = isMobilePerf ? 1024 : 1536;
+sun.shadow.mapSize.set(shadowRes, shadowRes);
 sun.shadow.bias = -0.0005;
 Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 20, bottom: -20, near: 1, far: 80 });
 scene.add(sun);
@@ -143,8 +145,9 @@ aimRing.rotation.x = -Math.PI / 2; aimRing.visible = false; scene.add(aimRing);
 // ================= 粒子与飘字 =================
 const particles = [];
 const puffGeo = new THREE.SphereGeometry(0.2, 6, 5);
+const MAX_PARTICLES = isMobilePerf ? 160 : 420;
 function spawnPuff(x, y, z, { color = 0x888888, size = 1, vx = 0, vy = 0.6, vz = 0, life = 1.2, grow = 1.5, opacity = 0.8 } = {}) {
-  if (particles.length > 500) return;
+  if (particles.length > MAX_PARTICLES) return;
   const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
   m.position.set(x, y, z); m.scale.setScalar(size); scene.add(m);
   particles.push({ m, vx, vy, vz, life, max: life, size, grow, opacity });
@@ -258,6 +261,12 @@ function handle(m) {
       break;
     }
     case 'result': showResult(m); break;
+    case 'pong': {
+      const ms = Math.max(1, Math.round(performance.now() - m.ts));
+      const el = $('pingTag');
+      if (el) { el.textContent = `${ms}ms`; el.style.color = ms < 90 ? '#7dffb0' : (ms < 180 ? '#ffd25a' : '#ff7a8a'); }
+      break;
+    }
     case 'closed': phase = 'closed'; clearEnts(); showLobbyError(m.reason || '房间已关闭'); break;
   }
 }
@@ -546,6 +555,7 @@ function sendInput(force) {
   if (force || v.mx !== lastIn.mx || v.mz !== lastIn.mz || v.walk !== lastIn.walk) { send({ t: 'in', ...v }); lastIn = v; }
 }
 setInterval(() => sendInput(true), 250);
+setInterval(() => { if (ws && ws.readyState === 1) send({ t: 'ping', ts: performance.now() }); }, 2500);
 
 // ================= 手机触屏摇杆 & 按钮绑定 =================
 let isTouch = matchMedia('(pointer: coarse)').matches;
@@ -719,12 +729,25 @@ function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   time += dt;
   const k = 1 - Math.exp(-dt * 14);
+  const localMove = (phase === 'play' || (phase === 'hide' && myRole === 'pig')) ? readMove() : { mx: 0, mz: 0, walk: 0 };
   for (const e of ents.values()) {
     e.last.copy(e.group.position);
-    e.group.position.x += (e.target.x - e.group.position.x) * k;
-    e.group.position.y += (e.target.y - e.group.position.y) * k;
-    e.group.position.z += (e.target.z - e.group.position.z) * k;
-    e.group.rotation.y = lerpAngle(e.group.rotation.y, e.target.ry, k);
+    if (e.id === myEntityId && e.st === 0 && (localMove.mx || localMove.mz)) {
+      // 自己角色 0ms 本地移动预测 + 平滑向服务器权威位置纠偏，高延迟下也不粘滞
+      const spd = myRole === 'pig' ? (localMove.walk ? C.PIG_WALK_SPEED : C.PIG_SPEED) : C.CHEF_SPEED;
+      const px = e.group.position.x + localMove.mx * spd * dt;
+      const pz = e.group.position.z + localMove.mz * spd * dt;
+      const rk = 1 - Math.exp(-dt * 8);
+      e.group.position.x = px + (e.target.x - px) * rk;
+      e.group.position.z = pz + (e.target.z - pz) * rk;
+      e.group.position.y += (e.target.y - e.group.position.y) * k;
+      e.group.rotation.y = lerpAngle(e.group.rotation.y, Math.atan2(localMove.mx, localMove.mz), 1 - Math.exp(-dt * 18));
+    } else {
+      e.group.position.x += (e.target.x - e.group.position.x) * k;
+      e.group.position.y += (e.target.y - e.group.position.y) * k;
+      e.group.position.z += (e.target.z - e.group.position.z) * k;
+      e.group.rotation.y = lerpAngle(e.group.rotation.y, e.target.ry, k);
+    }
     const sp = Math.hypot(e.group.position.x - e.last.x, e.group.position.z - e.last.z) / Math.max(dt, 1e-3);
     e.speed += (sp - e.speed) * 0.25;
     if (e.kind === 'pig') animatePig(e, dt); else animateChef(e);
