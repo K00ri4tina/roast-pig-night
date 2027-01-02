@@ -16,12 +16,11 @@ let roastFocus = null;
 const ents = new Map();
 
 const isMobilePerf = matchMedia('(pointer: coarse)').matches || innerWidth < 900;
-// ================= 渲染基础 =================
+// ================= 渲染基础（关闭昂贵实时ShadowMap，改用卡通接触阴影 -> 稳60FPS！） =================
 const renderer = new THREE.WebGLRenderer({ antialias: !isMobilePerf, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, isMobilePerf ? 1.25 : 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, isMobilePerf ? 1.15 : 1.5));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = isMobilePerf ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = false;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
@@ -35,15 +34,10 @@ camera.position.set(0, 30, 26);
 camera.lookAt(0, 0, 0);
 
 // 温暖烘焙店灯光：暖奶油天光 + 柔暖斜射主光 + 烤炉常亮暖橘炉火
-const hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x6b4135, 1.35);
+const hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x6b4135, 1.4);
 scene.add(hemiLight);
-const sun = new THREE.DirectionalLight(0xffdfb8, 1.65);
+const sun = new THREE.DirectionalLight(0xffdfb8, 1.55);
 sun.position.set(12, 26, 16);
-sun.castShadow = true;
-const shadowRes = isMobilePerf ? 1024 : 1536;
-sun.shadow.mapSize.set(shadowRes, shadowRes);
-sun.shadow.bias = -0.0005;
-Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 20, bottom: -20, near: 1, far: 80 });
 scene.add(sun);
 const ovenLight = new THREE.PointLight(0xff7e26, 10, 14);
 ovenLight.position.set(C.MAP.oven.x, 2.2, C.MAP.oven.z + C.MAP.oven.hz + 1.2);
@@ -74,26 +68,32 @@ function initPreviewPigs() {
 }
 initPreviewPigs();
 
+const OIL_CONE_GEO = new THREE.ConeGeometry(0.3, 0.95, 6);
+const OIL_FIRE_MAT1 = new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.9 });
+const OIL_FIRE_MAT2 = new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.9 });
+const OIL_GLOW_MAT = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.35, depthWrite: false });
+const BARREL_GEO1 = new THREE.CylinderGeometry(0.36, 0.38, 0.88, 10);
+const BARREL_GEO2 = new THREE.CylinderGeometry(0.14, 0.16, 0.14, 8);
+
 function makeOilObj(x, z, r) {
   const g = new THREE.Group();
   const size = r * 2.55;
   const puddle = new THREE.Mesh(
     new THREE.PlaneGeometry(size, size),
-    new THREE.MeshStandardMaterial({ map: oilTex, transparent: true, roughness: 0.08, metalness: 0.45, depthWrite: false })
+    new THREE.MeshBasicMaterial({ map: oilTex, transparent: true, depthWrite: false })
   );
   puddle.rotation.x = -Math.PI / 2; puddle.rotation.z = (x * 1.3 + z) % 6.28;
   puddle.position.y = 0.02; g.add(puddle);
+  // 用发光地面光晕替代 PointLight，着火零卡顿！
   const fire = new THREE.Group();
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2, d = i === 0 ? 0 : r * 0.45;
-    const cone = new THREE.Mesh(
-      new THREE.ConeGeometry(0.28 + (i % 2) * 0.1, 0.9 + (i % 3) * 0.25, 8),
-      new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff6a1a : 0xffc83d, transparent: true, opacity: 0.9 })
-    );
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(r * 1.25, 14), OIL_GLOW_MAT);
+  glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; fire.add(glow);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2, d = i === 0 ? 0 : r * 0.42;
+    const cone = new THREE.Mesh(OIL_CONE_GEO, i % 2 ? OIL_FIRE_MAT1 : OIL_FIRE_MAT2);
     cone.position.set(Math.cos(a) * d, 0.45, Math.sin(a) * d);
     fire.add(cone);
   }
-  const glow = new THREE.PointLight(0xff6a1a, 8, 6); glow.position.y = 0.8; fire.add(glow);
   fire.visible = false; g.add(fire);
   g.position.set(x, 0, z);
   scene.add(g);
@@ -102,9 +102,8 @@ function makeOilObj(x, z, r) {
 
 function makeBarrelObj(x, z) {
   const g = new THREE.Group();
-  g.add(mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.88, 16), mat(0xf4b938), 0, 0.44, 0));
-  g.add(mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.12, 16), mat(0xc97b18), 0, 0.44, 0, false));
-  g.add(mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.14, 12), mat(0xd63031), 0, 0.94, 0));
+  g.add(mesh(BARREL_GEO1, mat(0xf4b938), 0, 0.44, 0));
+  g.add(mesh(BARREL_GEO2, mat(0xd63031), 0, 0.94, 0));
   g.position.set(x, 0, z);
   scene.add(g);
   return g;
@@ -262,9 +261,8 @@ function handle(m) {
     }
     case 'result': showResult(m); break;
     case 'pong': {
-      const ms = Math.max(1, Math.round(performance.now() - m.ts));
-      const el = $('pingTag');
-      if (el) { el.textContent = `${ms}ms`; el.style.color = ms < 90 ? '#7dffb0' : (ms < 180 ? '#ffd25a' : '#ff7a8a'); }
+      lastPingMs = Math.max(1, Math.round(performance.now() - m.ts));
+      updatePerfTag();
       break;
     }
     case 'closed': phase = 'closed'; clearEnts(); showLobbyError(m.reason || '房间已关闭'); break;
@@ -635,12 +633,16 @@ function onKeyAction(code) {
 }
 
 // ================= 动画循环 =================
-const markSprite = () => { const s = textSprite('?', { size: 64, color: '#ffd27a', bg: 'rgba(163,34,63,0.9)', scale: 1.1 }); return s; };
-const zzzSprite = () => textSprite('Zzz', { size: 40, color: '#cfe8ff', bg: null, scale: 1 });
-const saluteSprite = () => textSprite('🫡 立正!', { size: 44, color: '#ffd27a', bg: 'rgba(108,92,231,0.88)', scale: 1.15 });
+// 全局共享状态贴图（不再每只猪新建 CanvasTexture）
+const SHARED_MARK = textSprite('?', { size: 56, color: '#ffd27a', bg: 'rgba(163,34,63,0.9)', scale: 1.1 });
+const SHARED_ZZZ = textSprite('Zzz', { size: 36, color: '#cfe8ff', bg: null, scale: 1 });
+const SHARED_SALUTE = textSprite('🫡 立正!', { size: 40, color: '#ffd27a', bg: 'rgba(108,92,231,0.88)', scale: 1.15 });
+const markSprite = () => { const s = new THREE.Sprite(SHARED_MARK.material); s.scale.copy(SHARED_MARK.scale); s.renderOrder = 10; return s; };
+const zzzSprite = () => { const s = new THREE.Sprite(SHARED_ZZZ.material); s.scale.copy(SHARED_ZZZ.scale); s.renderOrder = 10; return s; };
+const saluteSprite = () => { const s = new THREE.Sprite(SHARED_SALUTE.material); s.scale.copy(SHARED_SALUTE.scale); s.renderOrder = 10; return s; };
 const camTarget = new THREE.Vector3();
 const tmp = new THREE.Vector3();
-let time = 0;
+let time = 0, lastPingMs = 0, fpsFrames = 0, fpsLast = performance.now(), curFps = 60;
 const clock = new THREE.Clock();
 
 function lerpAngle(a, b, t) {
@@ -724,8 +726,19 @@ function animateChef(e) {
   e.arms[0].rotation.x = armA; e.arms[1].rotation.x = armB;
 }
 
+function updatePerfTag() {
+  const el = $('pingTag'); if (!el) return;
+  el.textContent = `${curFps}fps · ${lastPingMs || '--'}ms`;
+  el.style.color = curFps >= 45 && lastPingMs < 140 ? '#7dffb0' : (curFps >= 28 ? '#ffd25a' : '#ff7a8a');
+}
+
 function frame() {
   requestAnimationFrame(frame);
+  // 大厅时插画底图盖住屏幕，直接跳过 3D 渲染省电省 GPU！
+  if (phase === 'lobby') return;
+  fpsFrames++;
+  const nowMs = performance.now();
+  if (nowMs - fpsLast >= 1000) { curFps = Math.round(fpsFrames * 1000 / (nowMs - fpsLast)); fpsFrames = 0; fpsLast = nowMs; updatePerfTag(); }
   const dt = Math.min(0.05, clock.getDelta());
   time += dt;
   const k = 1 - Math.exp(-dt * 14);
