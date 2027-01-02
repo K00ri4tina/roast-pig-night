@@ -414,9 +414,10 @@ kbd {
 }
 
 /* 右下角：圆形立体技能徽章 */
-.hud-br { position: absolute; right: 20px; bottom: 20px; }
+.hud-br { position: absolute; right: 20px; bottom: 20px; z-index: 18; pointer-events: auto; }
 .medallion-row { display: flex; gap: 16px; align-items: flex-end; }
-.medallion { position: relative; display: flex; flex-direction: column; align-items: center; }
+.medallion { position: relative; display: flex; flex-direction: column; align-items: center; pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+.medallion:active .med-circle { transform: scale(0.92); }
 .med-circle {
   position: relative; width: 84px; height: 84px; border-radius: 50%; overflow: hidden;
   background: radial-gradient(circle at 35% 28%, #fffef8, #ffe5a8);
@@ -496,8 +497,6 @@ kbd {
 .touch-only { display: none; }
 body.is-touch .touch-only { display: block; }
 body.is-touch #help, body.is-touch .hud-bl { display: none !important; }
-body.is-touch .medallion { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
-body.is-touch .medallion:active .med-circle { transform: scale(0.92); }
 body.is-touch .med-key { display: none; }
 
 #touchJoy {

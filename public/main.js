@@ -445,7 +445,7 @@ function setupHud() {
     $('chefCds').classList.remove('hidden');
     $('touchPigActs').classList.add('hidden');
     $('touchChefActs').classList.remove('hidden');
-    $('help').innerHTML = '<kbd>WASD</kbd> 移动 · <kbd>E</kbd> 抓/扔/进烤箱 · <kbd>F</kbd> 标记 · <kbd>1</kbd>在这 <kbd>2</kbd>顶门 <kbd>3</kbd>真的 <kbd>4</kbd>别撞 · <kbd>C</kbd> 镜头';
+    $('help').innerHTML = '<kbd>WASD</kbd> 移动 · <kbd>E</kbd> 抓/扔 · <kbd>Shift</kbd> 飞扑 · <kbd>R</kbd> 职业技能 · <kbd>F</kbd> 标记 · <kbd>1-4</kbd> 喊话 · <kbd>C</kbd> 镜头';
   }
 }
 
@@ -655,8 +655,7 @@ joyEl.addEventListener('touchcancel', resetJoy);
 
 function bindTap(el, fn) {
   if (!el) return;
-  el.addEventListener('touchstart', (e) => { e.preventDefault(); fn(); }, { passive: false });
-  el.addEventListener('click', (e) => { if (!isTouch) fn(); });
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
 }
 bindTap($('cdFart'), () => send({ t: 'act', a: 'fart' }));
 bindTap($('cdStampede'), () => send({ t: 'act', a: 'stampede' }));
@@ -669,21 +668,22 @@ document.querySelectorAll('#touchActions .touch-btn').forEach((btn) => {
 addEventListener('keydown', (e) => {
   if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
-  if (!e.repeat) onKeyAction(e.code);
+  if (!e.repeat) onKeyAction(e.code, e.key);
   keys.add(e.code); sendInput();
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); sendInput(); });
 addEventListener('blur', () => { keys.clear(); sendInput(); });
 
-function onKeyAction(code) {
+function onKeyAction(code, key = '') {
   if (phase !== 'hide' && phase !== 'play') return;
   const pig = myRole === 'pig';
+  const k = key.toLowerCase();
   const act = (a, n) => send({ t: 'act', a, n });
+  if (code === 'KeyR' || k === 'r') { if (!pig) act('skill'); return; }
   switch (code) {
     case 'Space': act('jump'); break;
     case 'ShiftLeft': case 'ShiftRight': act(pig ? 'fart' : 'dive'); break;
     case 'KeyE': act(pig ? 'eat' : 'grab'); break;
-    case 'KeyR': if (!pig) act('skill'); break;
     case 'KeyF': if (!pig) act('mark'); break;
     case 'KeyQ': if (pig) act('stampede'); break;
     case 'Digit1': act('emote', 1); break;
