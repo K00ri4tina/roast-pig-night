@@ -215,7 +215,7 @@ function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 function getWsUrl() {
   const h = location.hostname;
   const sameHost = h === 'localhost' || h === '127.0.0.1' || /^\d+\.\d+\.\d+\.\d+$/.test(h)
-    || h.endsWith('.onrender.com') || h.endsWith('.trycloudflare.com');
+    || h === 'roast-pig-night.onrender.com';
   return sameHost
     ? (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host
     : 'wss://roast-pig-night.onrender.com';
@@ -242,7 +242,7 @@ function handle(m) {
     case 'error': $('lobbyErr').textContent = m.msg; break;
     case 'joined':
       myId = m.id; isHost = m.isHost; roomCode = m.code; phase = m.phase;
-      history.replaceState(null, '', '?room=' + roomCode);
+      try { location.hash = 'room=' + roomCode; } catch {}
       if (phase === 'lobby') showOnly('room');
       break;
     case 'roster': roster = m.players; if (m.aiChefs != null) aiChefs = m.aiChefs; renderRoster(); break;
@@ -473,17 +473,34 @@ function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 
 // ================= 大厅 UI =================
 const params = new URLSearchParams(location.search);
-if (params.get('room')) $('code').value = params.get('room').toUpperCase();
+const hashRoom = (location.hash.match(/room=([A-Za-z0-9]{4})/) || [])[1];
+const initRoom = hashRoom || params.get('room');
+if (initRoom) $('code').value = initRoom.toUpperCase();
 $('name').value = localStorage.getItem('rpn_name') || '';
 function getName() { const n = $('name').value.trim(); localStorage.setItem('rpn_name', n); return n; }
 
-$('btnCreate').onclick = () => {
+async function checkNickname(name) {
+  try {
+    if (window.toy && typeof window.toy.checkInputSafety === 'function') {
+      const res = await window.toy.checkInputSafety(name);
+      if (res === false || (res && (res.safe === false || res.pass === false || res.isSafe === false))) {
+        $('lobbyErr').textContent = '昵称包含不支持的内容，换一个试试哦';
+        return false;
+      }
+    }
+  } catch {}
+  return true;
+}
+
+$('btnCreate').onclick = async () => {
   const name = getName(); if (!name) { $('lobbyErr').textContent = '先输入昵称哦'; return; }
+  if (!(await checkNickname(name))) return;
   connect(() => send({ t: 'create', name }));
 };
-$('btnJoin').onclick = () => {
+$('btnJoin').onclick = async () => {
   const name = getName(); if (!name) { $('lobbyErr').textContent = '先输入昵称哦'; return; }
   const code = $('code').value.trim().toUpperCase(); if (code.length !== 4) { $('lobbyErr').textContent = '房间码是 4 位'; return; }
+  if (!(await checkNickname(name))) return;
   connect(() => send({ t: 'join', name, code }));
 };
 $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btnJoin').click(); });
@@ -507,14 +524,14 @@ function fallbackCopy(txt) {
   const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
   document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch {} document.body.removeChild(ta);
 }
-$('btnLeave').onclick = () => { location.href = location.pathname; };
+$('btnLeave').onclick = () => { location.hash = ''; location.reload(); };
 
 function renderRoster() {
   if (phase !== 'lobby') return;
   const me = roster.find((p) => p.id === myId);
   const amChef = me ? me.role === 'chef' : !isHost;
   $('roomCode').textContent = roomCode;
-  $('inviteLink').textContent = `${location.origin}${location.pathname}?room=${roomCode}`;
+  $('inviteLink').textContent = `${location.origin}${location.pathname}#room=${roomCode}`;
   $('onlineCount').textContent = `多人在线 · ${roster.length + aiChefs}/${C.MAX_PLAYERS}`;
   const listHtml = roster.map((p) => {
     const ico = p.role === 'pig' ? '🐷' : (JOB_ICONS[p.job] || '👨‍🍳');
