@@ -221,6 +221,11 @@ input::placeholder { color: #b69478; font-weight: 600; }
   background: linear-gradient(180deg, #ffe685 0%, #ffca3a 60%, #eca418 100%);
   box-shadow: 0 5px 0 var(--ink), inset 0 3px 0 rgba(255, 255, 255, 0.55);
 }
+.btn-mint {
+  width: 100%; color: #164b24;
+  background: linear-gradient(180deg, #c6f7b9 0%, #7ee372 60%, #4ec449 100%);
+  box-shadow: 0 6px 0 var(--ink), inset 0 3px 0 rgba(255, 255, 255, 0.55);
+}
 
 .chalk-divider { display: flex; align-items: center; gap: 10px; margin: 16px 0; color: #9c6f4b; font-size: 12px; font-weight: 800; }
 .chalk-divider::before, .chalk-divider::after { content: ''; flex: 1; height: 2px; background: rgba(74, 38, 18, 0.16); border-radius: 2px; }

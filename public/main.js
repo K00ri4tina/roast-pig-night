@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import * as C from './shared.js';
 import * as SFX from './sfx.js';
+import { Room, cleanName } from './engine.js';
 import { mat, mesh, textSprite, buildBakeryScene, makePig, makeChef } from './scene3d.js';
 
 const $ = (id) => document.getElementById(id);
 
 // ================= 状态 =================
-let ws = null;
+let ws = null, localRoom = null, localPlayer = null, isLocal = false;
 let myId = null, isHost = false, myRole = null, myEntityId = null;
 let phase = 'lobby', roster = [], roomCode = '', aiChefs = 0;
 let breadList = [], breadEaten = 0, breadGoal = C.BREAD_GOAL;
@@ -210,7 +211,24 @@ function showTimePenalty(sec) {
 }
 
 // ================= 网络 =================
-function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+function send(m) {
+  if (isLocal && localRoom && localPlayer) {
+    if (m.t === 'ping') { lastPingMs = 0; updatePerfTag(); return; }
+    localRoom.onMessage(localPlayer, m);
+    return;
+  }
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));
+}
+
+function startLocalSolo(name) {
+  if (localRoom) { localRoom.destroy(); localRoom = null; localPlayer = null; }
+  if (ws) { try { ws.close(); } catch {} ws = null; }
+  isLocal = true; lastPingMs = 0;
+  localRoom = new Room('SOLO');
+  localRoom.aiChefs = 3; // 默认带 3 个 AI 观众，点开直接就能玩！
+  const mockWs = { readyState: 1, send: (s) => queueMicrotask(() => handle(JSON.parse(s))) };
+  localPlayer = localRoom.addPlayer(mockWs, cleanName(name), true);
+}
 
 function getWsUrl() {
   const h = location.hostname;
@@ -242,7 +260,7 @@ function handle(m) {
     case 'error': $('lobbyErr').textContent = m.msg; break;
     case 'joined':
       myId = m.id; isHost = m.isHost; roomCode = m.code; phase = m.phase;
-      try { location.hash = 'room=' + roomCode; } catch {}
+      if (!isLocal) { try { location.hash = 'room=' + roomCode; } catch {} }
       if (phase === 'lobby') showOnly('room');
       break;
     case 'roster': roster = m.players; if (m.aiChefs != null) aiChefs = m.aiChefs; renderRoster(); break;
@@ -492,12 +510,19 @@ async function checkNickname(name) {
   return true;
 }
 
+$('btnSolo').onclick = async () => {
+  const name = getName() || '小猪玩家';
+  if (!(await checkNickname(name))) return;
+  startLocalSolo(name);
+};
 $('btnCreate').onclick = async () => {
+  isLocal = false; if (localRoom) { localRoom.destroy(); localRoom = null; localPlayer = null; }
   const name = getName(); if (!name) { $('lobbyErr').textContent = '先输入昵称哦'; return; }
   if (!(await checkNickname(name))) return;
   connect(() => send({ t: 'create', name }));
 };
 $('btnJoin').onclick = async () => {
+  isLocal = false; if (localRoom) { localRoom.destroy(); localRoom = null; localPlayer = null; }
   const name = getName(); if (!name) { $('lobbyErr').textContent = '先输入昵称哦'; return; }
   const code = $('code').value.trim().toUpperCase(); if (code.length !== 4) { $('lobbyErr').textContent = '房间码是 4 位'; return; }
   if (!(await checkNickname(name))) return;
@@ -530,9 +555,9 @@ function renderRoster() {
   if (phase !== 'lobby') return;
   const me = roster.find((p) => p.id === myId);
   const amChef = me ? me.role === 'chef' : !isHost;
-  $('roomCode').textContent = roomCode;
-  $('inviteLink').textContent = `${location.origin}${location.pathname}#room=${roomCode}`;
-  $('onlineCount').textContent = `多人在线 · ${roster.length + aiChefs}/${C.MAX_PLAYERS}`;
+  $('roomCode').textContent = isLocal ? '单机' : roomCode;
+  $('inviteLink').textContent = isLocal ? '⚡ 本地单机模式（0ms 零延迟，不连服务器）' : `${location.origin}${location.pathname}#room=${roomCode}`;
+  $('onlineCount').textContent = isLocal ? `本地单机 · 0ms` : `多人在线 · ${roster.length + aiChefs}/${C.MAX_PLAYERS}`;
   const listHtml = roster.map((p) => {
     const ico = p.role === 'pig' ? '🐷' : (JOB_ICONS[p.job] || '👨‍🍳');
     const tagCls = p.role === 'pig' ? 'tag pig' : 'tag';
@@ -761,8 +786,8 @@ function animateChef(e) {
 
 function updatePerfTag() {
   const el = $('pingTag'); if (!el) return;
-  el.textContent = `${curFps}fps · ${lastPingMs || '--'}ms`;
-  el.style.color = curFps >= 45 && lastPingMs < 140 ? '#7dffb0' : (curFps >= 28 ? '#ffd25a' : '#ff7a8a');
+  el.textContent = isLocal ? `${curFps}fps · 本地0ms` : `${curFps}fps · ${lastPingMs || '--'}ms`;
+  el.style.color = curFps >= 45 && (isLocal || lastPingMs < 140) ? '#7dffb0' : (curFps >= 28 ? '#ffd25a' : '#ff7a8a');
 }
 
 function frame() {
