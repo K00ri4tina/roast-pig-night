@@ -396,6 +396,8 @@ function setupHud() {
     $('roleTag').textContent = '真猪猪';
     $('cds').classList.remove('hidden');
     $('chefCds').classList.add('hidden');
+    $('touchPigActs').classList.remove('hidden');
+    $('touchChefActs').classList.add('hidden');
     $('help').innerHTML = '<kbd>WASD</kbd> 移动(可钻前柜台底) · <kbd>Ctrl</kbd> 慢走装AI · <kbd>空格</kbd> 跳/挣扎 · <kbd>E</kbd> 吃面包 · <kbd>1</kbd>吃 <kbd>2</kbd>睡 <kbd>3</kbd>滚 <kbd>4</kbd>立正';
   } else {
     const r = roster.find((p) => p.id === myId);
@@ -407,6 +409,8 @@ function setupHud() {
     $('skillName').textContent = job.skill;
     $('cds').classList.add('hidden');
     $('chefCds').classList.remove('hidden');
+    $('touchPigActs').classList.add('hidden');
+    $('touchChefActs').classList.remove('hidden');
     $('help').innerHTML = '<kbd>WASD</kbd> 移动 · <kbd>E</kbd> 抓/扔/进烤箱 · <kbd>F</kbd> 标记 · <kbd>1</kbd>在这 <kbd>2</kbd>顶门 <kbd>3</kbd>真的 <kbd>4</kbd>别撞 · <kbd>C</kbd> 镜头';
   }
 }
@@ -520,14 +524,19 @@ function renderRoster() {
 
 // ================= 输入 =================
 const keys = new Set();
+let joyIn = { mx: 0, mz: 0, active: false };
 let lastIn = { mx: 9, mz: 9, walk: 0 };
 function readMove() {
   let mx = 0, mz = 0;
-  if (keys.has('KeyW') || keys.has('ArrowUp')) mz -= 1;
-  if (keys.has('KeyS') || keys.has('ArrowDown')) mz += 1;
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
-  if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
-  const l = Math.hypot(mx, mz); if (l > 0) { mx /= l; mz /= l; }
+  if (joyIn.active) {
+    mx = joyIn.mx; mz = joyIn.mz;
+  } else {
+    if (keys.has('KeyW') || keys.has('ArrowUp')) mz -= 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) mz += 1;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
+    const l = Math.hypot(mx, mz); if (l > 0) { mx /= l; mz /= l; }
+  }
   const walk = (keys.has('ControlLeft') || keys.has('ControlRight')) ? 1 : 0;
   return { mx: Math.round(mx * 100) / 100, mz: Math.round(mz * 100) / 100, walk };
 }
@@ -537,6 +546,55 @@ function sendInput(force) {
   if (force || v.mx !== lastIn.mx || v.mz !== lastIn.mz || v.walk !== lastIn.walk) { send({ t: 'in', ...v }); lastIn = v; }
 }
 setInterval(() => sendInput(true), 250);
+
+// ================= 手机触屏摇杆 & 按钮绑定 =================
+let isTouch = matchMedia('(pointer: coarse)').matches;
+if (isTouch) document.body.classList.add('is-touch');
+addEventListener('touchstart', () => { if (!isTouch) { isTouch = true; document.body.classList.add('is-touch'); } }, { once: true, passive: true });
+
+let joyTouchId = null;
+const joyEl = $('touchJoy'), joyKnob = $('joyKnob');
+function updateJoy(touch) {
+  const rect = joyEl.querySelector('.joy-base').getBoundingClientRect();
+  const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+  const maxR = rect.width * 0.38;
+  let dx = touch.clientX - cx, dy = touch.clientY - cy;
+  const d = Math.hypot(dx, dy);
+  if (d > maxR) { dx = dx / d * maxR; dy = dy / d * maxR; }
+  joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  joyIn.active = d > 6;
+  joyIn.mx = joyIn.active ? dx / maxR : 0;
+  joyIn.mz = joyIn.active ? dy / maxR : 0;
+  sendInput();
+}
+function resetJoy() {
+  joyTouchId = null; joyIn.active = false; joyIn.mx = 0; joyIn.mz = 0;
+  joyKnob.style.transform = 'translate(-50%, -50%)';
+  sendInput(true);
+}
+joyEl.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  if (joyTouchId === null && e.changedTouches.length) { joyTouchId = e.changedTouches[0].identifier; updateJoy(e.changedTouches[0]); }
+}, { passive: false });
+joyEl.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) if (t.identifier === joyTouchId) { updateJoy(t); break; }
+}, { passive: false });
+joyEl.addEventListener('touchend', (e) => { for (const t of e.changedTouches) if (t.identifier === joyTouchId) resetJoy(); });
+joyEl.addEventListener('touchcancel', resetJoy);
+
+function bindTap(el, fn) {
+  if (!el) return;
+  el.addEventListener('touchstart', (e) => { e.preventDefault(); fn(); }, { passive: false });
+  el.addEventListener('click', (e) => { if (!isTouch) fn(); });
+}
+bindTap($('cdFart'), () => send({ t: 'act', a: 'fart' }));
+bindTap($('cdStampede'), () => send({ t: 'act', a: 'stampede' }));
+bindTap($('cdDive'), () => send({ t: 'act', a: 'dive' }));
+bindTap($('cdSkill'), () => send({ t: 'act', a: 'skill' }));
+document.querySelectorAll('#touchActions .touch-btn').forEach((btn) => {
+  bindTap(btn, () => send({ t: 'act', a: btn.dataset.act, n: btn.dataset.n ? Number(btn.dataset.n) : undefined }));
+});
 
 addEventListener('keydown', (e) => {
   if (document.activeElement && document.activeElement.tagName === 'INPUT') return;

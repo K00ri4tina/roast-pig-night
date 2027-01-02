@@ -17,9 +17,10 @@
 html, body {
   margin: 0; height: 100%; overflow: hidden; background: #2b1d2e; color: var(--ink);
   font-family: "PingFang SC", "YouYuan", "Microsoft YaHei", system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased; user-select: none;
+  -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none;
+  overscroll-behavior: none; -webkit-touch-callout: none;
 }
-#game { position: fixed; inset: 0; }
+#game { position: fixed; inset: 0; touch-action: none; }
 .hidden { display: none !important; }
 
 /* ================= 1:1 主页插画底图 + 四角餐布与厨具装饰 ================= */
@@ -485,3 +486,115 @@ kbd {
 #resultBody table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; background: #fffdf6; border-radius: 10px; overflow: hidden; border: 2px solid #c9a279; }
 #resultBody th { background: #f2dbb2; color: var(--ink); padding: 7px 6px; font-weight: 900; }
 #resultBody td { padding: 6px; border-top: 1.5px solid #ead2aa; text-align: center; font-weight: 700; }
+
+/* ================= 手机端虚拟摇杆 & 触屏按键 ================= */
+.touch-only { display: none; }
+body.is-touch .touch-only { display: block; }
+body.is-touch #help, body.is-touch .hud-bl { display: none !important; }
+body.is-touch .medallion { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+body.is-touch .medallion:active .med-circle { transform: scale(0.92); }
+body.is-touch .med-key { display: none; }
+
+#touchJoy {
+  position: fixed; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 16; pointer-events: auto; touch-action: none;
+}
+.joy-base {
+  width: 118px; height: 118px; border-radius: 50%; position: relative;
+  background: radial-gradient(circle, rgba(255, 246, 227, 0.35), rgba(74, 38, 18, 0.42));
+  border: 3.5px solid rgba(74, 38, 18, 0.8); box-shadow: 0 5px 16px rgba(0, 0, 0, 0.35);
+}
+.joy-knob {
+  width: 52px; height: 52px; border-radius: 50%; position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 30%, #fff4be, #ffca3a);
+  border: 3.5px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+  pointer-events: none;
+}
+
+#touchActions {
+  position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(108px, calc(env(safe-area-inset-bottom) + 98px));
+  z-index: 16; pointer-events: auto; touch-action: manipulation;
+}
+.touch-act-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: 240px; }
+.touch-btn {
+  width: 58px; height: 58px; border-radius: 50%; padding: 0; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: linear-gradient(180deg, #fffaf0, #f3dcba); color: var(--ink);
+  border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+  font-family: inherit; font-size: 20px; font-weight: 900; line-height: 1;
+}
+.touch-btn small { font-size: 10px; margin-top: 2px; font-weight: 900; }
+.touch-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.touch-btn.primary-act {
+  width: 68px; height: 68px; font-size: 24px;
+  background: linear-gradient(180deg, #ff707f, #d92b40); color: #fffaf0;
+}
+.touch-btn.jump-act {
+  background: linear-gradient(180deg, #ffe788, #f7b728); color: var(--ink);
+}
+
+/* ================= 手机竖屏 & 小屏响应式适配 ================= */
+@media (max-width: 900px) {
+  .corner-cloth, .corner-prop, .sparkle { display: none; }
+  .screen-split {
+    flex-direction: column; justify-content: flex-start; align-items: center;
+    padding: 14px 12px 24px; gap: 10px; overflow-y: auto; pointer-events: auto;
+  }
+  .hero-left { align-self: center; align-items: center; margin-top: 4px; gap: 8px; width: 100%; }
+  .logo-stage { align-items: center; width: 100%; }
+  .game-logo-img { width: min(86vw, 350px); }
+  .ticket-row { margin: -8px 0 0 0; justify-content: center; gap: 8px; }
+  .receipt-ticket { padding: 10px 12px; gap: 8px; }
+  .barcode { height: 40px; width: 18px; }
+  .ticket-code { font-size: 26px; letter-spacing: 3px; }
+  .copy-btn { padding: 6px 10px !important; font-size: 18px !important; }
+  .online-tag { margin-top: 6px; padding: 5px 12px; font-size: 12px; }
+  .online-tag .tag-string { display: none; }
+  .invite-url-pill { margin-left: 0; max-width: 90vw; font-size: 11px; }
+
+  .roster-wrap { flex-direction: column; align-items: center; width: 100%; gap: 8px; }
+  .leave-btn { position: static; margin-top: 4px; }
+  .clipboard { max-height: none; padding: 10px; border-radius: 20px; }
+  .login-board, .roster-board { width: min(94vw, 440px); min-height: auto; }
+  .clip-pins { gap: 140px; }
+  .ribbon { padding: 5px 26px; margin-top: -20px; }
+  .ribbon span { font-size: 17px; }
+  .parchment { padding: 12px 12px 14px; }
+  .board-intro { font-size: 13px; margin: 2px 0 12px; }
+  #playerList { max-height: 120px; }
+  #playerList li { padding: 6px 10px; font-size: 13px; }
+  #playerList .p-ava { width: 26px; height: 26px; font-size: 14px; }
+  #jobs button { width: calc(50% - 4px); min-width: 0; padding: 6px; }
+  .start-btn { font-size: 17px; padding: 10px; }
+
+  /* 局内 HUD 缩小给 3D 留视野 */
+  .hud-tl { top: 8px; left: 8px; gap: 6px; transform: scale(0.76); transform-origin: top left; }
+  .hud-tc { top: 6px; }
+  .kitchen-clock { width: 66px; height: 66px; border-width: 4px; }
+  #timer { font-size: 18px; }
+  .clock-mute { width: 34px; height: 34px; font-size: 16px; border-radius: 10px; }
+  #bars { width: min(240px, 68vw); }
+  .hud-br { right: max(12px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); }
+  .medallion-row { gap: 10px; }
+  .med-circle { width: 64px; height: 64px; border-width: 3.5px; }
+  .med-ico { font-size: 28px; }
+  .med-name { font-size: 11px; padding: 1px 8px; }
+  #banner { font-size: 17px; padding: 7px 16px; max-width: 90vw; white-space: normal; text-align: center; }
+  .result-board { width: 94vw; max-height: 88vh; }
+}
+
+/* 手机横屏紧凑布局 */
+@media (max-height: 520px) and (max-width: 960px) {
+  .screen-split { flex-direction: row; align-items: center; padding: 8px 16px; overflow: hidden; }
+  .hero-left { width: 42vw; margin-top: 0; }
+  .game-logo-img { width: min(38vw, 310px); }
+  .roster-wrap { width: 52vw; }
+  .login-board, .roster-board { width: 100%; max-height: 92vh; }
+  .parchment { max-height: 76vh; overflow-y: auto; }
+  #touchActions { bottom: 86px; }
+  .touch-btn { width: 48px; height: 48px; font-size: 17px; }
+  .touch-btn.primary-act { width: 56px; height: 56px; font-size: 20px; }
+  .joy-base { width: 98px; height: 98px; }
+  .joy-knob { width: 44px; height: 44px; }
+}

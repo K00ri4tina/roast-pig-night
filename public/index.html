@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>烤乳猪之夜 · U3 烘焙店</title>
   <link rel="stylesheet" href="/style.css" />
   <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.js" } }</script>
@@ -234,8 +234,33 @@
       </div>
     </div>
 
-    <!-- 底部居中极简按键条 -->
+    <!-- 底部居中极简按键条（电脑端） -->
     <div id="help"></div>
+
+    <!-- 手机端虚拟摇杆（左下角，仅触屏设备显示） -->
+    <div id="touchJoy" class="touch-only">
+      <div class="joy-base">
+        <div id="joyKnob" class="joy-knob"></div>
+      </div>
+    </div>
+
+    <!-- 手机端快捷动作按钮（右下角技能徽章旁，仅触屏设备显示） -->
+    <div id="touchActions" class="touch-only">
+      <div id="touchPigActs" class="touch-act-row hidden">
+        <button class="touch-btn" data-act="emote" data-n="1">🍞<small>装吃</small></button>
+        <button class="touch-btn" data-act="emote" data-n="2">💤<small>装睡</small></button>
+        <button class="touch-btn" data-act="emote" data-n="4">🫡<small>立正</small></button>
+        <button class="touch-btn primary-act" data-act="eat">🥖<small>吃面包</small></button>
+        <button class="touch-btn jump-act" data-act="jump">⬆️<small>跳/挣扎</small></button>
+      </div>
+      <div id="touchChefActs" class="touch-act-row hidden">
+        <button class="touch-btn" data-act="emote" data-n="1">👉<small>在这</small></button>
+        <button class="touch-btn" data-act="emote" data-n="2">🔥<small>顶门</small></button>
+        <button class="touch-btn" data-act="mark">❓<small>标记</small></button>
+        <button class="touch-btn primary-act" data-act="grab">✋<small>抓/扔</small></button>
+        <button class="touch-btn jump-act" data-act="jump">⬆️<small>跳</small></button>
+      </div>
+    </div>
   </div>
 
   <div id="banner" class="hidden"></div>
